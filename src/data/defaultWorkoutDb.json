@@ -1,0 +1,1724 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09T22:03:00Z",
+  "updatedBy": "pt",
+  "athlete": {
+    "name": "Mario",
+    "referenceBodyweightKg": 82.0,
+    "effortScale": "RIR",
+    "clinicalNotes": {
+      "lcaSide": "right",
+      "thighAsymmetryCm": -1.0,
+      "ankleDorsiflexionRightCm": 4
+    }
+  },
+  "activeCycle": {
+    "id": "2027-01_M1_Home_Manubri",
+    "title": "Mesociclo 1 · Home Manubri",
+    "startDate": null,
+    "durationWeeks": 6,
+    "frequencyPerWeek": 3,
+    "sessionDurationMin": "45-50",
+    "equipment": [
+      "Manubri componibili (~20 kg/manubrio)",
+      "Step/rialzo per polpacci",
+      "Corpo libero (senza panca)"
+    ],
+    "phases": [
+      {
+        "weeks": "1-2",
+        "name": "Riadattamento",
+        "summary": "3 serie/esercizio, carichi ~70% riferimenti ottobre, RIR 2,5-3, zero cedimento tecnico."
+      },
+      {
+        "weeks": "3-5",
+        "name": "Progressione",
+        "summary": "Doppia progressione fino a RIR 2 (multiarticolari) e RIR 1,5 (isolamenti). A RIR >= target su tutte le serie: +2 reps oppure +2 kg/manubrio (+1 kg Alzate/Military)."
+      },
+      {
+        "weeks": "6",
+        "name": "Scarico (Deload)",
+        "summary": "Volume -40% (2 serie), RIR >= 3,5, focus qualità tecnica e test mobilità caviglia destra."
+      }
+    ],
+    "warmup": {
+      "durationMin": 7,
+      "steps": [
+        {
+          "phase": "Mobilità mirata (3 min)",
+          "detail": "Knee-to-Wall caviglia: 15 Dx + 10 Sx (tallone a terra) · Open Book toracico: 8/lato · Anche 90/90: 8/lato"
+        },
+        {
+          "phase": "Attivazione (2 min)",
+          "detail": "Ponte glutei: 1×12 (pausa 1\" in alto) · Scapular Push-Up: 1×10 · Plank bracing: 20 sec"
+        },
+        {
+          "phase": "Avvicinamento (2 min)",
+          "detail": "2 serie progressive sul 1° esercizio: 50% × 6 reps, poi 75% × 4 reps (zero fatica)"
+        }
+      ]
+    },
+    "rules": {
+      "tempoLegend": "Discesa – Fermo in basso – Salita – Fermo in alto (secondi)",
+      "lcaRule": "Negli unilaterali gambe inizia SEMPRE dalla gamba destra (LCA) e pareggia esattamente carico e ripetizioni con la sinistra (obiettivo LSI >= 90-95%).",
+      "trafficLight": {
+        "Verde": "Nessun dolore acuto, normale affaticamento muscolare: prosegui come da piano.",
+        "Giallo": "Lieve fastidio o rigidità leggera che rientra in <24h: mantieni il carico senza aumentare e controlla il ROM.",
+        "Rosso": "Dolore acuto al ginocchio destro, gonfiore o rigidità persistente >24h: sospendi subito l'esercizio e segnalalo."
+      }
+    },
+    "weeks": [
+      {
+        "weekNumber": 1,
+        "phase": "Riadattamento",
+        "pattern": "A-B-A",
+        "period": "",
+        "bodyweightKg": 82.0,
+        "lcaStatus": "Verde",
+        "weeklyNotes": {
+          "recovery": "",
+          "kneeAndAnkle": "",
+          "ptNextWeek": ""
+        },
+        "days": [
+          {
+            "dayNumber": 1,
+            "sessionCode": "A",
+            "title": "Seduta A · Quadricipite / Spinta / Dorsale",
+            "date": null,
+            "status": "planned",
+            "warmupCompleted": false,
+            "lcaStatus": "Verde",
+            "sessionNote": "",
+            "exercises": [
+              {
+                "id": "squat_bulgaro",
+                "order": 1,
+                "name": "Squat Bulgaro con manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 8
+                },
+                "cues": "Inizia da gamba Dx (LCA). Piede posteriore su sedia/divano, rialzo 2 cm (disco manubrio) sotto tallone anteriore se utile per la caviglia. Busto leggermente inclinato, ginocchio allineato al 2° dito. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "push_up",
+                "order": 2,
+                "name": "Piegamenti a terra (Push-Up)",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Mani poco più larghe delle spalle, gomiti a 45°, fermo 1\" a 1 cm dal pavimento, core e glutei bloccati. Se non chiudi 10 reps pulite a RIR 2,5, appoggia le mani su un rialzo stabile.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rematore_unilaterale",
+                "order": 3,
+                "name": "Rematore unilaterale manubrio",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_single",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": true,
+                  "tempo": "2-1-1-1",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 14
+                },
+                "cues": "Mano libera in appoggio su sedia/divano stabile, schiena piatta. Tira il gomito vicino al fianco verso l'anca (focus gran dorsale) con 1\" di fermo in alto.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rdl_manubri",
+                "order": 4,
+                "name": "Stacco Rumeno (RDL) manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 12
+                },
+                "cues": "Ginocchia morbide (15°), manubri rasenti le cosce, spingi il bacino indietro con schiena neutra fino a metà tibia, fermo 1\" in allungamento. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "alzate_laterali",
+                "order": 5,
+                "name": "Alzate laterali manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 12,
+                  "perSide": false,
+                  "tempo": "2-1-1-0",
+                  "restSec": 75,
+                  "rirTarget": 2,
+                  "suggestedKg": 5
+                },
+                "cues": "In piedi, busto inclinato di 10°, sali sul piano scapolare (30° avanti rispetto alla linea delle spalle) senza slanciare. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "dead_bug",
+                "order": 6,
+                "name": "Dead Bug lento",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "lento",
+                  "restSec": 60,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Zona lombare sempre incollata al pavimento; espira lentamente mentre estendi braccio e gamba opposti senza perdere tenuta addominale.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "dayNumber": 2,
+            "sessionCode": "B",
+            "title": "Seduta B · Catena Posteriore / Spalle / Caviglia",
+            "date": null,
+            "status": "planned",
+            "warmupCompleted": false,
+            "lcaStatus": "Verde",
+            "sessionNote": "",
+            "exercises": [
+              {
+                "id": "affondi_indietro",
+                "order": 1,
+                "name": "Affondi indietro con manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "3-0-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 8
+                },
+                "cues": "Inizia da gamba Dx (LCA). Passo indietro controllato (riduce le forze di taglio anteriori sul ginocchio), spingi forte dal centro del piede anteriore. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "military_press_unilaterale",
+                "order": 2,
+                "name": "Military Press unilaterale",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_single",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "2-0-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 8
+                },
+                "cues": "In piedi, glutei e addome contratti per evitare iperestensione lombare, gomito leggermente anteposto (30°).",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rematore_2_manubri",
+                "order": 3,
+                "name": "Rematore busto flesso 2 manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "2-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 12
+                },
+                "cues": "Busto inclinato a 45°, schiena neutra, gomiti larghi a 60° per colpire alta schiena, romboidi e deltoidi posteriori (anti-scrivania). Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rdl_b_stance",
+                "order": 4,
+                "name": "Stacco Rumeno B-Stance manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": true,
+                  "tempo": "3-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 3,
+                  "suggestedKg": 10
+                },
+                "cues": "Inizia da gamba Dx (LCA). 80% del peso sulla gamba anteriore, piede posteriore arretrato in appoggio solo sulla punta per equilibrio. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "push_up_presa_stretta",
+                "order": 5,
+                "name": "Piegamenti a terra (presa stretta)",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Mani larghezza spalle, gomiti vicini al busto, fermo 1\" a 1 cm dal pavimento: pieno allungamento sul petto + forte stimolo sui tricipiti (scala su rialzo se serve).",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "polpacci_step",
+                "order": 6,
+                "name": "Polpacci unilaterali su step",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 12,
+                  "perSide": true,
+                  "tempo": "3-2-1-1",
+                  "restSec": 60,
+                  "rirTarget": 2,
+                  "suggestedKg": null
+                },
+                "cues": "Inizia da gamba Dx. Avampiede sullo step/rialzo per polpacci, mano al muro per equilibrio. Pausa 2\" in massimo allungamento in basso per migliorare la dorsiflessione della caviglia destra.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "dayNumber": 3,
+            "sessionCode": "A",
+            "title": "Seduta A · Quadricipite / Spinta / Dorsale",
+            "date": null,
+            "status": "planned",
+            "warmupCompleted": false,
+            "lcaStatus": "Verde",
+            "sessionNote": "",
+            "exercises": [
+              {
+                "id": "squat_bulgaro",
+                "order": 1,
+                "name": "Squat Bulgaro con manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 8
+                },
+                "cues": "Inizia da gamba Dx (LCA). Piede posteriore su sedia/divano, rialzo 2 cm (disco manubrio) sotto tallone anteriore se utile per la caviglia. Busto leggermente inclinato, ginocchio allineato al 2° dito. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "push_up",
+                "order": 2,
+                "name": "Piegamenti a terra (Push-Up)",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Mani poco più larghe delle spalle, gomiti a 45°, fermo 1\" a 1 cm dal pavimento, core e glutei bloccati. Se non chiudi 10 reps pulite a RIR 2,5, appoggia le mani su un rialzo stabile.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rematore_unilaterale",
+                "order": 3,
+                "name": "Rematore unilaterale manubrio",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_single",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": true,
+                  "tempo": "2-1-1-1",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 14
+                },
+                "cues": "Mano libera in appoggio su sedia/divano stabile, schiena piatta. Tira il gomito vicino al fianco verso l'anca (focus gran dorsale) con 1\" di fermo in alto.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rdl_manubri",
+                "order": 4,
+                "name": "Stacco Rumeno (RDL) manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 12
+                },
+                "cues": "Ginocchia morbide (15°), manubri rasenti le cosce, spingi il bacino indietro con schiena neutra fino a metà tibia, fermo 1\" in allungamento. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "alzate_laterali",
+                "order": 5,
+                "name": "Alzate laterali manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 12,
+                  "perSide": false,
+                  "tempo": "2-1-1-0",
+                  "restSec": 75,
+                  "rirTarget": 2,
+                  "suggestedKg": 5
+                },
+                "cues": "In piedi, busto inclinato di 10°, sali sul piano scapolare (30° avanti rispetto alla linea delle spalle) senza slanciare. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "dead_bug",
+                "order": 6,
+                "name": "Dead Bug lento",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "lento",
+                  "restSec": 60,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Zona lombare sempre incollata al pavimento; espira lentamente mentre estendi braccio e gamba opposti senza perdere tenuta addominale.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "weekNumber": 2,
+        "phase": "Riadattamento",
+        "pattern": "B-A-B",
+        "period": "",
+        "bodyweightKg": 82.0,
+        "lcaStatus": "Verde",
+        "weeklyNotes": {
+          "recovery": "",
+          "kneeAndAnkle": "",
+          "ptNextWeek": ""
+        },
+        "days": [
+          {
+            "dayNumber": 1,
+            "sessionCode": "B",
+            "title": "Seduta B · Catena Posteriore / Spalle / Caviglia",
+            "date": null,
+            "status": "planned",
+            "warmupCompleted": false,
+            "lcaStatus": "Verde",
+            "sessionNote": "",
+            "exercises": [
+              {
+                "id": "affondi_indietro",
+                "order": 1,
+                "name": "Affondi indietro con manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "3-0-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 8
+                },
+                "cues": "Inizia da gamba Dx (LCA). Passo indietro controllato (riduce le forze di taglio anteriori sul ginocchio), spingi forte dal centro del piede anteriore. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "military_press_unilaterale",
+                "order": 2,
+                "name": "Military Press unilaterale",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_single",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "2-0-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 8
+                },
+                "cues": "In piedi, glutei e addome contratti per evitare iperestensione lombare, gomito leggermente anteposto (30°).",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rematore_2_manubri",
+                "order": 3,
+                "name": "Rematore busto flesso 2 manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "2-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 12
+                },
+                "cues": "Busto inclinato a 45°, schiena neutra, gomiti larghi a 60° per colpire alta schiena, romboidi e deltoidi posteriori (anti-scrivania). Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rdl_b_stance",
+                "order": 4,
+                "name": "Stacco Rumeno B-Stance manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": true,
+                  "tempo": "3-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 3,
+                  "suggestedKg": 10
+                },
+                "cues": "Inizia da gamba Dx (LCA). 80% del peso sulla gamba anteriore, piede posteriore arretrato in appoggio solo sulla punta per equilibrio. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "push_up_presa_stretta",
+                "order": 5,
+                "name": "Piegamenti a terra (presa stretta)",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Mani larghezza spalle, gomiti vicini al busto, fermo 1\" a 1 cm dal pavimento: pieno allungamento sul petto + forte stimolo sui tricipiti (scala su rialzo se serve).",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "polpacci_step",
+                "order": 6,
+                "name": "Polpacci unilaterali su step",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 12,
+                  "perSide": true,
+                  "tempo": "3-2-1-1",
+                  "restSec": 60,
+                  "rirTarget": 2,
+                  "suggestedKg": null
+                },
+                "cues": "Inizia da gamba Dx. Avampiede sullo step/rialzo per polpacci, mano al muro per equilibrio. Pausa 2\" in massimo allungamento in basso per migliorare la dorsiflessione della caviglia destra.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "dayNumber": 2,
+            "sessionCode": "A",
+            "title": "Seduta A · Quadricipite / Spinta / Dorsale",
+            "date": null,
+            "status": "planned",
+            "warmupCompleted": false,
+            "lcaStatus": "Verde",
+            "sessionNote": "",
+            "exercises": [
+              {
+                "id": "squat_bulgaro",
+                "order": 1,
+                "name": "Squat Bulgaro con manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 8
+                },
+                "cues": "Inizia da gamba Dx (LCA). Piede posteriore su sedia/divano, rialzo 2 cm (disco manubrio) sotto tallone anteriore se utile per la caviglia. Busto leggermente inclinato, ginocchio allineato al 2° dito. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "push_up",
+                "order": 2,
+                "name": "Piegamenti a terra (Push-Up)",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Mani poco più larghe delle spalle, gomiti a 45°, fermo 1\" a 1 cm dal pavimento, core e glutei bloccati. Se non chiudi 10 reps pulite a RIR 2,5, appoggia le mani su un rialzo stabile.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rematore_unilaterale",
+                "order": 3,
+                "name": "Rematore unilaterale manubrio",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_single",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": true,
+                  "tempo": "2-1-1-1",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 14
+                },
+                "cues": "Mano libera in appoggio su sedia/divano stabile, schiena piatta. Tira il gomito vicino al fianco verso l'anca (focus gran dorsale) con 1\" di fermo in alto.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rdl_manubri",
+                "order": 4,
+                "name": "Stacco Rumeno (RDL) manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 12
+                },
+                "cues": "Ginocchia morbide (15°), manubri rasenti le cosce, spingi il bacino indietro con schiena neutra fino a metà tibia, fermo 1\" in allungamento. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "alzate_laterali",
+                "order": 5,
+                "name": "Alzate laterali manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 12,
+                  "perSide": false,
+                  "tempo": "2-1-1-0",
+                  "restSec": 75,
+                  "rirTarget": 2,
+                  "suggestedKg": 5
+                },
+                "cues": "In piedi, busto inclinato di 10°, sali sul piano scapolare (30° avanti rispetto alla linea delle spalle) senza slanciare. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "dead_bug",
+                "order": 6,
+                "name": "Dead Bug lento",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "lento",
+                  "restSec": 60,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Zona lombare sempre incollata al pavimento; espira lentamente mentre estendi braccio e gamba opposti senza perdere tenuta addominale.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "dayNumber": 3,
+            "sessionCode": "B",
+            "title": "Seduta B · Catena Posteriore / Spalle / Caviglia",
+            "date": null,
+            "status": "planned",
+            "warmupCompleted": false,
+            "lcaStatus": "Verde",
+            "sessionNote": "",
+            "exercises": [
+              {
+                "id": "affondi_indietro",
+                "order": 1,
+                "name": "Affondi indietro con manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "3-0-1-0",
+                  "restSec": 120,
+                  "rirTarget": 3,
+                  "suggestedKg": 8
+                },
+                "cues": "Inizia da gamba Dx (LCA). Passo indietro controllato (riduce le forze di taglio anteriori sul ginocchio), spingi forte dal centro del piede anteriore. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "military_press_unilaterale",
+                "order": 2,
+                "name": "Military Press unilaterale",
+                "isUnilateral": true,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_single",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": true,
+                  "tempo": "2-0-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 8
+                },
+                "cues": "In piedi, glutei e addome contratti per evitare iperestensione lombare, gomito leggermente anteposto (30°).",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rematore_2_manubri",
+                "order": 3,
+                "name": "Rematore busto flesso 2 manubri",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": false,
+                  "tempo": "2-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": 12
+                },
+                "cues": "Busto inclinato a 45°, schiena neutra, gomiti larghi a 60° per colpire alta schiena, romboidi e deltoidi posteriori (anti-scrivania). Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "rdl_b_stance",
+                "order": 4,
+                "name": "Stacco Rumeno B-Stance manubri",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "dumbbell_pair",
+                "target": {
+                  "sets": 3,
+                  "reps": 10,
+                  "perSide": true,
+                  "tempo": "3-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 3,
+                  "suggestedKg": 10
+                },
+                "cues": "Inizia da gamba Dx (LCA). 80% del peso sulla gamba anteriore, piede posteriore arretrato in appoggio solo sulla punta per equilibrio. Carico per singolo manubrio.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "push_up_presa_stretta",
+                "order": 5,
+                "name": "Piegamenti a terra (presa stretta)",
+                "isUnilateral": false,
+                "startSide": null,
+                "lcaPriority": false,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 8,
+                  "perSide": false,
+                  "tempo": "3-1-1-0",
+                  "restSec": 90,
+                  "rirTarget": 2.5,
+                  "suggestedKg": null
+                },
+                "cues": "Mani larghezza spalle, gomiti vicini al busto, fermo 1\" a 1 cm dal pavimento: pieno allungamento sul petto + forte stimolo sui tricipiti (scala su rialzo se serve).",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              },
+              {
+                "id": "polpacci_step",
+                "order": 6,
+                "name": "Polpacci unilaterali su step",
+                "isUnilateral": true,
+                "startSide": "Dx",
+                "lcaPriority": true,
+                "loadType": "bodyweight",
+                "target": {
+                  "sets": 3,
+                  "reps": 12,
+                  "perSide": true,
+                  "tempo": "3-2-1-1",
+                  "restSec": 60,
+                  "rirTarget": 2,
+                  "suggestedKg": null
+                },
+                "cues": "Inizia da gamba Dx. Avampiede sullo step/rialzo per polpacci, mano al muro per equilibrio. Pausa 2\" in massimo allungamento in basso per migliorare la dorsiflessione della caviglia destra.",
+                "note": "",
+                "sets": [
+                  {
+                    "setNumber": 1,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 2,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  },
+                  {
+                    "setNumber": 3,
+                    "kg": null,
+                    "reps": null,
+                    "rir": null,
+                    "completed": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "archivedCycles": []
+}

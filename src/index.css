@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+  --md-bg: #F8FAFD;
+  --md-surface: #FFFFFF;
+  --md-surface-low: #F0F4F9;
+  --md-surface-container: #E9EEF6;
+  --md-surface-high: #DDE3EA;
+  --md-on-surface: #1F1F1F;
+  --md-on-surface-variant: #444746;
+  --md-outline: #747775;
+  --md-outline-variant: #C4C7C5;
+  --md-primary: #0B57D0;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #D3E3FD;
+  --md-on-primary-container: #041E49;
+  --md-secondary-container: #C2E7FF;
+  --md-on-secondary-container: #001D35;
+  --md-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --md-shadow-elevated: 0 8px 24px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+  /* Semantic Semaforo LCA */
+  --lca-verde-bg: #E6F4EA;
+  --lca-verde-text: #137333;
+  --lca-verde-border: #A8DAB5;
+  --lca-verde-active: #146C2E;
+
+  --lca-giallo-bg: #FEF7E0;
+  --lca-giallo-text: #9A5400;
+  --lca-giallo-border: #FDD663;
+  --lca-giallo-active: #E37400;
+
+  --lca-rosso-bg: #FCE8E6;
+  --lca-rosso-text: #C5221F;
+  --lca-rosso-border: #F6AEA9;
+  --lca-rosso-active: #B3261E;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --md-bg: #0E1116;
+  --md-surface: #161A22;
+  --md-surface-low: #1B2028;
+  --md-surface-container: #222832;
+  --md-surface-high: #2C3340;
+  --md-on-surface: #E3E3E3;
+  --md-on-surface-variant: #C4C7C5;
+  --md-outline: #8E918F;
+  --md-outline-variant: #444746;
+  --md-primary: #A8C7FA;
+  --md-on-primary: #062E6F;
+  --md-primary-container: #0842A0;
+  --md-on-primary-container: #D3E3FD;
+  --md-secondary-container: #004A77;
+  --md-on-secondary-container: #C2E7FF;
+  --md-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --md-shadow-elevated: 0 10px 28px rgba(0, 0, 0, 0.55), 0 3px 8px rgba(0, 0, 0, 0.35);
+
+  /* Dark-adapted Semantic Semaforo LCA */
+  --lca-verde-bg: #112A1C;
+  --lca-verde-text: #81C995;
+  --lca-verde-border: #255738;
+  --lca-verde-active: #34A853;
+
+  --lca-giallo-bg: #2D220B;
+  --lca-giallo-text: #FDD663;
+  --lca-giallo-border: #614912;
+  --lca-giallo-active: #F9AB00;
+
+  --lca-rosso-bg: #321617;
+  --lca-rosso-text: #F28B82;
+  --lca-rosso-border: #6D292B;
+  --lca-rosso-active: #EA4335;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--md-bg);
+  color: var(--md-on-surface);
+  font-family: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: contain;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'Roboto', system-ui, sans-serif;
+}
+
+/* Mobile ergonomics: prevent iOS Safari zoom on input focus */
+input,
+textarea,
+select {
+  font-size: 16px;
+  font-family: inherit;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Material 3 Card & Surface helpers */
+.md-card {
+  background-color: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 20px;
+  box-shadow: var(--md-shadow);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.md-card-tonal {
+  background-color: var(--md-surface-low);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.md-pill-btn {
+  border-radius: 9999px;
+  transition: transform 150ms ease, background-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+}
+
+.md-pill-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Safe area helpers */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bottom-nav-offset {
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-slide-up 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}

@@ -1,0 +1,945 @@
+import {
+  BookOpen,
+  CheckCircle2,
+  Cloud,
+  CloudAlert,
+  Dumbbell,
+  Home,
+  Loader2,
+  Settings,
+  TrendingUp,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ConflictDialog } from './components/ConflictDialog';
+import { HistoryView } from './components/HistoryView';
+import { HomeView } from './components/HomeView';
+import { ProgramGuideView } from './components/ProgramGuideView';
+import { RestTimerBar } from './components/RestTimerBar';
+import { SessionView } from './components/SessionView';
+import { SettingsSheet } from './components/SettingsSheet';
+import {
+  findNextSession,
+  getLocalIsoDate,
+  makeDayKey,
+  resetTestLogs,
+} from './lib/metrics';
+import { primeAudioContext } from './lib/sound';
+import {
+  applyThemeToDocument,
+  loadSyncConfig,
+  loadTimerState,
+  loadUiPrefs,
+  loadWorkoutDbFromIdb,
+  loadWorkoutDbSync,
+  saveSyncConfig,
+  saveTimerState,
+  saveUiPrefs,
+  saveWorkoutDb,
+  validateWorkoutDb,
+} from './lib/storage';
+import {
+  isSyncConfigured,
+  mergeRemoteAndLocal,
+  pullFromDrive,
+  pushToDrive,
+} from './lib/sync';
+import type {
+  ActiveTimerState,
+  AppTab,
+  LcaTrafficLight,
+  SessionPointer,
+  SetLog,
+  SyncConfig,
+  UiPrefs,
+  WorkoutDatabase,
+} from './types/workout';
+
+const TAB_TITLES: Record<AppTab, string> = {
+  home: 'Prossima Seduta',
+  session: 'Seduta Attiva',
+  guide: 'Scheda & Guida',
+  history: 'Storico & Progressi',
+};
+
+export function App() {
+  const [db, setDb] = useState<WorkoutDatabase>(() => loadWorkoutDbSync());
+  const [prefs, setPrefs] = useState<UiPrefs>(() => loadUiPrefs());
+  const [syncConfig, setSyncConfig] = useState<SyncConfig>(() => loadSyncConfig());
+  const [timer, setTimer] = useState<ActiveTimerState | null>(() => loadTimerState());
+
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [selectedSession, setSelectedSession] = useState<SessionPointer>(() =>
+    findNextSession(loadWorkoutDbSync())
+  );
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [toastMsg, setToastMsg] = useState<{ text: string; tone: 'info' | 'ok' | 'warn' | 'err' } | null>(null);
+  const [conflictState, setConflictState] = useState<{
+    remoteUpdatedAt: string | null;
+    remoteDb: WorkoutDatabase | null;
+  } | null>(null);
+
+  const dbRef = useRef(db);
+  dbRef.current = db;
+  const syncConfigRef = useRef(syncConfig);
+  syncConfigRef.current = syncConfig;
+
+  const showToast = useCallback((text: string, tone: 'info' | 'ok' | 'warn' | 'err' = 'info') => {
+    setToastMsg({ text, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = window.setTimeout(() => setToastMsg(null), 3600);
+    return () => window.clearTimeout(t);
+  }, [toastMsg]);
+
+  // Apply theme and listen to system preference changes
+  useEffect(() => {
+    applyThemeToDocument(prefs.theme);
+    if (prefs.theme !== 'system' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyThemeToDocument('system');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [prefs.theme]);
+
+  // Reconcile with IndexedDB on mount
+  useEffect(() => {
+    let active = true;
+    loadWorkoutDbFromIdb().then((idbData) => {
+      if (!active || !idbData) return;
+      const localTs = Date.parse(dbRef.current.updatedAt || '');
+      const idbTs = Date.parse(idbData.updatedAt || '');
+      if (Number.isFinite(idbTs) && (!Number.isFinite(localTs) || idbTs > localTs)) {
+        setDb(idbData);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Auto-pull latest PT updates on launch if configured, online, and no unsynced local changes
+  useEffect(() => {
+    const cfg = syncConfigRef.current;
+    if (!isSyncConfigured(cfg) || cfg.dirty || !navigator.onLine) return;
+
+    let cancelled = false;
+    setIsSyncing(true);
+    pullFromDrive(cfg).then(async (res) => {
+      if (cancelled) return;
+      setIsSyncing(false);
+      if (res.ok && res.db) {
+        await saveWorkoutDb(res.db);
+        setDb(res.db);
+        const nextCfg: SyncConfig = {
+          ...syncConfigRef.current,
+          lastSyncedAt: new Date().toISOString(),
+          lastRemoteUpdatedAt: res.updatedAt ?? res.db.updatedAt,
+          dirty: false,
+          dirtyDayKeys: [],
+          lastSyncError: null,
+        };
+        saveSyncConfig(nextCfg);
+        setSyncConfig(nextCfg);
+      } else if (res.error) {
+        const errCfg: SyncConfig = {
+          ...syncConfigRef.current,
+          lastSyncError: res.error,
+        };
+        saveSyncConfig(errCfg);
+        setSyncConfig(errCfg);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const persistDbChange = useCallback(
+    (updater: (prev: WorkoutDatabase) => WorkoutDatabase, dirtyDayKey?: string) => {
+      setDb((prev) => {
+        const updated = updater(prev);
+        updated.updatedAt = new Date().toISOString();
+        updated.updatedBy = 'athlete';
+        void saveWorkoutDb(updated);
+        return updated;
+      });
+      setSyncConfig((prevCfg) => {
+        const keys = new Set(prevCfg.dirtyDayKeys);
+        if (dirtyDayKey) keys.add(dirtyDayKey);
+        const nextCfg: SyncConfig = {
+          ...prevCfg,
+          dirty: true,
+          dirtyDayKeys: Array.from(keys),
+        };
+        saveSyncConfig(nextCfg);
+        return nextCfg;
+      });
+    },
+    []
+  );
+
+  // Timer controls
+  const startRestTimer = useCallback((durationSec: number, exerciseName: string, setNumber: number) => {
+    if (durationSec <= 0) return;
+    const now = Date.now();
+    const nextTimer: ActiveTimerState = {
+      startedAtMs: now,
+      endAtMs: now + durationSec * 1000,
+      durationSec,
+      exerciseName,
+      setNumber,
+    };
+    saveTimerState(nextTimer);
+    setTimer(nextTimer);
+  }, []);
+
+  const handleAdjustTimer = useCallback((deltaSec: number) => {
+    setTimer((prev) => {
+      if (!prev) return null;
+      const now = Date.now();
+      const nextEnd = Math.max(now + 1000, prev.endAtMs + deltaSec * 1000);
+      const nextDuration = Math.max(prev.durationSec, Math.ceil((nextEnd - prev.startedAtMs) / 1000));
+      const next: ActiveTimerState = {
+        ...prev,
+        endAtMs: nextEnd,
+        durationSec: nextDuration,
+      };
+      saveTimerState(next);
+      return next;
+    });
+  }, []);
+
+  const handleSkipTimer = useCallback(() => {
+    saveTimerState(null);
+    setTimer(null);
+  }, []);
+
+  // Handlers for Workout mutations
+  const handleStartWorkout = useCallback(
+    (ptr: SessionPointer) => {
+      setSelectedSession(ptr);
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === ptr.weekNumber);
+        const d = w?.days.find((dy) => dy.dayNumber === ptr.dayNumber);
+        if (d) {
+          if (d.status === 'planned') d.status = 'in_progress';
+          if (!d.date) d.date = getLocalIsoDate();
+        }
+        return next;
+      }, makeDayKey(ptr.weekNumber, ptr.dayNumber));
+      setActiveTab('session');
+    },
+    [persistDbChange]
+  );
+
+  const handleUpdateLca = useCallback(
+    (weekNumber: number, dayNumber: number, status: LcaTrafficLight) => {
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+        const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
+        if (w && d) {
+          d.lcaStatus = status;
+          w.lcaStatus = status;
+        }
+        return next;
+      }, makeDayKey(weekNumber, dayNumber));
+    },
+    [persistDbChange]
+  );
+
+  const handleUpdateBodyweight = useCallback(
+    (weekNumber: number, kg: number | null) => {
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+        if (w) {
+          w.bodyweightKg = kg;
+        }
+        return next;
+      }, makeDayKey(weekNumber, 1));
+    },
+    [persistDbChange]
+  );
+
+  const handleToggleWarmup = useCallback(
+    (weekNumber: number, dayNumber: number, completed: boolean) => {
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+        const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
+        if (d) {
+          d.warmupCompleted = completed;
+          if (completed && d.status === 'planned') d.status = 'in_progress';
+          if (completed && !d.date) d.date = getLocalIsoDate();
+        }
+        return next;
+      }, makeDayKey(weekNumber, dayNumber));
+    },
+    [persistDbChange]
+  );
+
+  const handleUpdateSet = useCallback(
+    (
+      weekNumber: number,
+      dayNumber: number,
+      exerciseId: string,
+      setNumber: number,
+      patch: Partial<SetLog>,
+      triggeredRestSec?: number
+    ) => {
+      if (patch.completed && triggeredRestSec) {
+        primeAudioContext();
+      }
+      let triggeredExName = '';
+
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+        const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
+        const ex = d?.exercises.find((e) => e.id === exerciseId);
+        const set = ex?.sets.find((s) => s.setNumber === setNumber);
+        if (d && ex && set) {
+          Object.assign(set, patch);
+          if (d.status === 'planned') d.status = 'in_progress';
+          if (!d.date) d.date = getLocalIsoDate();
+          triggeredExName = ex.name;
+        }
+        return next;
+      }, makeDayKey(weekNumber, dayNumber));
+
+      if (patch.completed && triggeredRestSec) {
+        startRestTimer(triggeredRestSec, triggeredExName || 'Recupero', setNumber);
+      }
+    },
+    [persistDbChange, startRestTimer]
+  );
+
+  const handleUpdateExerciseNote = useCallback(
+    (weekNumber: number, dayNumber: number, exerciseId: string, note: string) => {
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+        const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
+        const ex = d?.exercises.find((e) => e.id === exerciseId);
+        if (ex) ex.note = note;
+        return next;
+      }, makeDayKey(weekNumber, dayNumber));
+    },
+    [persistDbChange]
+  );
+
+  const handleUpdateSessionMeta = useCallback(
+    (
+      weekNumber: number,
+      dayNumber: number,
+      patch: { date?: string | null; sessionNote?: string }
+    ) => {
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+        const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
+        if (d) {
+          if (patch.date !== undefined) d.date = patch.date;
+          if (patch.sessionNote !== undefined) d.sessionNote = patch.sessionNote;
+        }
+        return next;
+      }, makeDayKey(weekNumber, dayNumber));
+    },
+    [persistDbChange]
+  );
+
+  const handleUpdateWeeklyNotes = useCallback(
+    (weekNumber: number, patch: { recovery?: string; kneeAndAnkle?: string }) => {
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+        if (w) {
+          if (patch.recovery !== undefined) w.weeklyNotes.recovery = patch.recovery;
+          if (patch.kneeAndAnkle !== undefined) w.weeklyNotes.kneeAndAnkle = patch.kneeAndAnkle;
+        }
+        return next;
+      }, makeDayKey(weekNumber, 1));
+    },
+    [persistDbChange]
+  );
+
+  // Sync operations
+  const executePush = useCallback(
+    async (targetDb: WorkoutDatabase, force = false) => {
+      const cfg = syncConfigRef.current;
+      if (!isSyncConfigured(cfg)) {
+        showToast('Seduta salvata in locale. Configura Drive nelle Impostazioni.', 'info');
+        return;
+      }
+
+      setIsSyncing(true);
+      const res = await pushToDrive(cfg, targetDb, force);
+      setIsSyncing(false);
+
+      if (res.ok && res.db) {
+        await saveWorkoutDb(res.db);
+        setDb(res.db);
+        const nextCfg: SyncConfig = {
+          ...syncConfigRef.current,
+          lastSyncedAt: new Date().toISOString(),
+          lastRemoteUpdatedAt: res.updatedAt ?? res.db.updatedAt,
+          dirty: false,
+          dirtyDayKeys: [],
+          lastSyncError: null,
+        };
+        saveSyncConfig(nextCfg);
+        setSyncConfig(nextCfg);
+        setConflictState(null);
+        showToast('Sincronizzato con Google Drive!', 'ok');
+      } else if (res.error === 'CONFLICT') {
+        setConflictState({
+          remoteUpdatedAt: res.remoteUpdatedAt ?? null,
+          remoteDb: res.remoteDb ?? null,
+        });
+      } else {
+        const errCfg: SyncConfig = {
+          ...syncConfigRef.current,
+          lastSyncError: res.message || 'Errore sincronizzazione',
+        };
+        saveSyncConfig(errCfg);
+        setSyncConfig(errCfg);
+        showToast(res.message || 'Salvato in locale (Drive non raggiungibile)', 'warn');
+      }
+    },
+    [showToast]
+  );
+
+  const handleManualPull = useCallback(
+    async (overrideConfig?: SyncConfig) => {
+      const cfg = overrideConfig ?? syncConfigRef.current;
+      if (!isSyncConfigured(cfg)) {
+        setSettingsOpen(true);
+        return;
+      }
+      setIsSyncing(true);
+      const res = await pullFromDrive(cfg);
+      setIsSyncing(false);
+
+      if (res.ok && res.db) {
+        const finalDb = cfg.dirty
+          ? mergeRemoteAndLocal(res.db, dbRef.current, cfg.dirtyDayKeys)
+          : res.db;
+        await saveWorkoutDb(finalDb);
+        setDb(finalDb);
+        const nextCfg: SyncConfig = {
+          ...cfg,
+          lastSyncedAt: new Date().toISOString(),
+          lastRemoteUpdatedAt: res.updatedAt ?? res.db.updatedAt,
+          dirty: cfg.dirty,
+          lastSyncError: null,
+        };
+        saveSyncConfig(nextCfg);
+        setSyncConfig(nextCfg);
+        showToast(
+          cfg.dirty
+            ? 'Scheda aggiornata da Drive (dati locali preservati)'
+            : 'Dati scaricati da Google Drive!',
+          'ok'
+        );
+      } else {
+        const errCfg: SyncConfig = {
+          ...cfg,
+          lastSyncError: res.error || 'Errore download da Drive',
+        };
+        saveSyncConfig(errCfg);
+        setSyncConfig(errCfg);
+        showToast(res.error || 'Errore connessione Drive', 'err');
+      }
+    },
+    [showToast]
+  );
+
+  const handleSaveAndSyncSession = useCallback(
+    async (weekNumber: number, dayNumber: number) => {
+      let updatedSnapshot: WorkoutDatabase | null = null;
+      setDb((prev) => {
+        const next = structuredClone(prev);
+        next.updatedAt = new Date().toISOString();
+        next.updatedBy = 'athlete';
+        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+        const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
+        if (d) {
+          d.status = 'completed';
+          if (!d.date) d.date = getLocalIsoDate();
+        }
+        updatedSnapshot = next;
+        void saveWorkoutDb(next);
+        return next;
+      });
+
+      const keys = new Set(syncConfigRef.current.dirtyDayKeys);
+      keys.add(makeDayKey(weekNumber, dayNumber));
+      const nextCfg: SyncConfig = {
+        ...syncConfigRef.current,
+        dirty: true,
+        dirtyDayKeys: Array.from(keys),
+      };
+      saveSyncConfig(nextCfg);
+      setSyncConfig(nextCfg);
+
+      if (updatedSnapshot) {
+        await executePush(updatedSnapshot, false);
+      }
+    },
+    [executePush]
+  );
+
+  const handleSyncChipClick = () => {
+    if (!isSyncConfigured(syncConfig)) {
+      setSettingsOpen(true);
+      return;
+    }
+    if (syncConfig.dirty) {
+      void executePush(db, false);
+    } else {
+      void handleManualPull();
+    }
+  };
+
+  // Settings handlers
+  const handleUpdatePrefs = (patch: Partial<UiPrefs>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      saveUiPrefs(next);
+      return next;
+    });
+  };
+
+  const handleSaveSyncConfig = (url: string, token: string, testAfterSave: boolean) => {
+    const nextCfg: SyncConfig = {
+      ...syncConfigRef.current,
+      scriptUrl: url.trim(),
+      secretToken: token.trim(),
+      lastSyncError: null,
+    };
+    saveSyncConfig(nextCfg);
+    setSyncConfig(nextCfg);
+    if (testAfterSave) {
+      if (!isSyncConfigured(nextCfg)) {
+        showToast('Inserisci un URL https:// e un PIN valido.', 'warn');
+        return;
+      }
+      void handleManualPull(nextCfg);
+    } else {
+      showToast('Configurazione salvata localmente.', 'ok');
+    }
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `workout_db_${getLocalIsoDate()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Backup workout_db.json esportato.', 'ok');
+  };
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!validateWorkoutDb(parsed)) {
+        showToast('File JSON non compatibile con schemaVersion 1.', 'err');
+        return;
+      }
+      await saveWorkoutDb(parsed);
+      setDb(parsed);
+      setSelectedSession(findNextSession(parsed));
+      setSyncConfig((prev) => {
+        const next = { ...prev, dirty: true };
+        saveSyncConfig(next);
+        return next;
+      });
+      showToast('Database importato con successo!', 'ok');
+    } catch {
+      showToast('Impossibile leggere il file JSON selezionato.', 'err');
+    }
+  };
+
+  const handleResetTestLogs = () => {
+    const cleaned = resetTestLogs(db);
+    void saveWorkoutDb(cleaned);
+    setDb(cleaned);
+    setSelectedSession(findNextSession(cleaned));
+    handleSkipTimer();
+    setSyncConfig((prev) => {
+      const next: SyncConfig = {
+        ...prev,
+        dirty: isSyncConfigured(prev),
+        dirtyDayKeys: cleaned.activeCycle.weeks.flatMap((w) =>
+          w.days.map((d) => makeDayKey(w.weekNumber, d.dayNumber))
+        ),
+      };
+      saveSyncConfig(next);
+      return next;
+    });
+    setSettingsOpen(false);
+    showToast('Dati di test azzerati · Scheda PT pronta!', 'ok');
+  };
+
+  const hasInProgressSession = useMemo(
+    () =>
+      db.activeCycle.weeks.some((w) =>
+        w.days.some((d) => d.status === 'in_progress')
+      ),
+    [db.activeCycle.weeks]
+  );
+
+  // Sync chip appearance
+  const configured = isSyncConfigured(syncConfig);
+  const syncChip = (() => {
+    if (isSyncing) {
+      return {
+        label: 'Sync...',
+        bg: 'var(--md-primary-container)',
+        text: 'var(--md-on-primary-container)',
+        Icon: Loader2,
+        spin: true,
+      };
+    }
+    if (!configured) {
+      return {
+        label: 'Solo locale',
+        bg: 'var(--md-surface-container)',
+        text: 'var(--md-on-surface-variant)',
+        Icon: Cloud,
+        spin: false,
+      };
+    }
+    if (syncConfig.lastSyncError) {
+      return {
+        label: 'Errore sync',
+        bg: 'var(--lca-rosso-bg)',
+        text: 'var(--lca-rosso-text)',
+        Icon: CloudAlert,
+        spin: false,
+      };
+    }
+    if (syncConfig.dirty) {
+      return {
+        label: 'Da sincronizzare',
+        bg: 'var(--lca-giallo-bg)',
+        text: 'var(--lca-giallo-text)',
+        Icon: CloudAlert,
+        spin: false,
+      };
+    }
+    return {
+      label: 'Sincronizzato',
+      bg: 'var(--lca-verde-bg)',
+      text: 'var(--lca-verde-text)',
+      Icon: CheckCircle2,
+      spin: false,
+    };
+  })();
+
+  const SyncIcon = syncChip.Icon;
+
+  const navItems: Array<{
+    tab: AppTab;
+    label: string;
+    icon: typeof Home;
+    dot?: boolean;
+  }> = [
+    { tab: 'home', label: 'Home', icon: Home },
+    {
+      tab: 'session',
+      label: 'Seduta',
+      icon: Dumbbell,
+      dot: hasInProgressSession || timer !== null,
+    },
+    { tab: 'guide', label: 'Scheda', icon: BookOpen },
+    { tab: 'history', label: 'Storico', icon: TrendingUp },
+  ];
+
+  return (
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: 'var(--md-bg)', color: 'var(--md-on-surface)' }}
+    >
+      {/* Top App Bar (Material 3) */}
+      <header
+        className="sticky top-0 z-20 pt-safe border-b backdrop-blur-md"
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--md-bg) 88%, transparent)',
+          borderColor: 'var(--md-outline-variant)',
+        }}
+      >
+        <div className="mx-auto max-w-xl px-4 h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+            >
+              <Dumbbell className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold leading-tight truncate">
+                {TAB_TITLES[activeTab]}
+              </p>
+              <p className="text-[11px] truncate" style={{ color: 'var(--md-on-surface-variant)' }}>
+                {db.athlete.name} · {db.activeCycle.title.replace('Mesociclo ', 'M')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              id="btn-sync-status"
+              type="button"
+              onClick={handleSyncChipClick}
+              className="md-pill-btn h-9 px-3 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              style={{
+                backgroundColor: syncChip.bg,
+                color: syncChip.text,
+              }}
+            >
+              <SyncIcon className={`w-3.5 h-3.5 ${syncChip.spin ? 'animate-spin' : ''}`} />
+              <span>{syncChip.label}</span>
+            </button>
+
+            <button
+              id="btn-open-settings"
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Apri impostazioni e sync Google Drive"
+              className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer"
+              style={{
+                backgroundColor: 'var(--md-surface-low)',
+                color: 'var(--md-on-surface)',
+              }}
+            >
+              <Settings className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Scrollable Content */}
+      <main
+        className={`flex-1 mx-auto w-full max-w-xl px-4 pt-4 ${
+          timer ? 'pb-40' : 'pb-24'
+        }`}
+      >
+        {activeTab === 'home' && (
+          <HomeView
+            db={db}
+            selectedSession={selectedSession}
+            onSelectSession={setSelectedSession}
+            onStartWorkout={handleStartWorkout}
+            onUpdateLca={handleUpdateLca}
+            onUpdateBodyweight={handleUpdateBodyweight}
+          />
+        )}
+
+        {activeTab === 'session' && (
+          <SessionView
+            db={db}
+            selectedSession={selectedSession}
+            isSyncing={isSyncing}
+            isDriveConfigured={configured}
+            onSelectSession={setSelectedSession}
+            onToggleWarmup={handleToggleWarmup}
+            onUpdateSet={handleUpdateSet}
+            onUpdateExerciseNote={handleUpdateExerciseNote}
+            onUpdateLca={handleUpdateLca}
+            onUpdateSessionMeta={handleUpdateSessionMeta}
+            onUpdateWeeklyNotes={handleUpdateWeeklyNotes}
+            onSaveAndSync={handleSaveAndSyncSession}
+          />
+        )}
+
+        {activeTab === 'guide' && <ProgramGuideView db={db} />}
+
+        {activeTab === 'history' && (
+          <HistoryView
+            db={db}
+            onOpenSession={(ptr) => {
+              setSelectedSession(ptr);
+              setActiveTab('session');
+            }}
+          />
+        )}
+      </main>
+
+      {/* Snackbar Toast */}
+      {toastMsg && (
+        <div
+          className="fixed left-4 right-4 z-40 pointer-events-none flex justify-center"
+          style={{
+            bottom: timer
+              ? 'calc(9.5rem + env(safe-area-inset-bottom))'
+              : 'calc(5.25rem + env(safe-area-inset-bottom))',
+          }}
+        >
+          <div
+            role="status"
+            aria-live="polite"
+            className="max-w-md rounded-2xl px-4 py-2.5 text-xs font-semibold border pointer-events-auto"
+            style={{
+              backgroundColor:
+                toastMsg.tone === 'ok'
+                  ? 'var(--lca-verde-bg)'
+                  : toastMsg.tone === 'warn'
+                    ? 'var(--lca-giallo-bg)'
+                    : toastMsg.tone === 'err'
+                      ? 'var(--lca-rosso-bg)'
+                      : 'var(--md-surface)',
+              color:
+                toastMsg.tone === 'ok'
+                  ? 'var(--lca-verde-text)'
+                  : toastMsg.tone === 'warn'
+                    ? 'var(--lca-giallo-text)'
+                    : toastMsg.tone === 'err'
+                      ? 'var(--lca-rosso-text)'
+                      : 'var(--md-on-surface)',
+              borderColor: 'var(--md-outline-variant)',
+              boxShadow: 'var(--md-shadow-elevated)',
+            }}
+          >
+            {toastMsg.text}
+          </div>
+        </div>
+      )}
+
+      {/* Automatic Rest Timer Bar */}
+      <RestTimerBar
+        timer={timer}
+        soundEnabled={prefs.soundEnabled}
+        vibrationEnabled={prefs.vibrationEnabled}
+        onAdjust={handleAdjustTimer}
+        onSkip={handleSkipTimer}
+      />
+
+      {/* Material 3 Bottom Navigation Bar (4 Tabs) */}
+      <nav
+        aria-label="Navigazione principale"
+        className="fixed bottom-0 left-0 right-0 z-30 border-t pb-safe"
+        style={{
+          backgroundColor: 'var(--md-surface)',
+          borderColor: 'var(--md-outline-variant)',
+        }}
+      >
+        <div className="mx-auto max-w-xl grid grid-cols-4 h-[72px] px-2 items-center">
+          {navItems.map(({ tab, label, icon: Icon, dot }) => {
+            const active = activeTab === tab;
+            return (
+              <button
+                key={tab}
+                id={`nav-${tab}`}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                aria-current={active ? 'page' : undefined}
+                className="flex flex-col items-center justify-center gap-1 h-full cursor-pointer"
+              >
+                <span
+                  className="relative w-14 h-8 rounded-full flex items-center justify-center transition-colors"
+                  style={{
+                    backgroundColor: active
+                      ? 'var(--md-secondary-container)'
+                      : 'transparent',
+                    color: active
+                      ? 'var(--md-on-secondary-container)'
+                      : 'var(--md-on-surface-variant)',
+                  }}
+                >
+                  <Icon className="w-5 h-5" />
+                  {dot && (
+                    <span
+                      className="absolute top-1.5 right-3 w-2 h-2 rounded-full"
+                      style={{ backgroundColor: 'var(--lca-verde-active)' }}
+                    />
+                  )}
+                </span>
+                <span
+                  className="text-[11px] font-semibold"
+                  style={{
+                    color: active
+                      ? 'var(--md-on-surface)'
+                      : 'var(--md-on-surface-variant)',
+                  }}
+                >
+                  {label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Settings & Drive Config Sheet */}
+      <SettingsSheet
+        open={settingsOpen}
+        prefs={prefs}
+        syncConfig={syncConfig}
+        isSyncing={isSyncing}
+        onClose={() => setSettingsOpen(false)}
+        onUpdatePrefs={handleUpdatePrefs}
+        onSaveSyncConfig={handleSaveSyncConfig}
+        onManualPull={() => void handleManualPull()}
+        onManualPush={() => void executePush(db, false)}
+        onExportJson={handleExportJson}
+        onImportJson={(f) => void handleImportJson(f)}
+        onResetTestLogs={handleResetTestLogs}
+      />
+
+      {/* Drive Conflict Resolution Dialog */}
+      <ConflictDialog
+        remoteUpdatedAt={conflictState?.remoteUpdatedAt ?? null}
+        remoteDb={conflictState?.remoteDb ?? null}
+        isBusy={isSyncing}
+        onMergeAndPush={() => {
+          if (!conflictState?.remoteDb) return;
+          const merged = mergeRemoteAndLocal(
+            conflictState.remoteDb,
+            db,
+            syncConfig.dirtyDayKeys
+          );
+          void saveWorkoutDb(merged);
+          setDb(merged);
+          void executePush(merged, true);
+        }}
+        onAcceptRemote={() => {
+          if (!conflictState?.remoteDb) return;
+          const remote = conflictState.remoteDb;
+          void saveWorkoutDb(remote);
+          setDb(remote);
+          const nextCfg: SyncConfig = {
+            ...syncConfig,
+            lastSyncedAt: new Date().toISOString(),
+            lastRemoteUpdatedAt: conflictState.remoteUpdatedAt ?? remote.updatedAt,
+            dirty: false,
+            dirtyDayKeys: [],
+            lastSyncError: null,
+          };
+          saveSyncConfig(nextCfg);
+          setSyncConfig(nextCfg);
+          setConflictState(null);
+          showToast('Versione di Google Drive caricata sul telefono.', 'ok');
+        }}
+        onForcePushLocal={() => {
+          void executePush(db, true);
+        }}
+        onCancel={() => setConflictState(null)}
+      />
+    </div>
+  );
+}
+
+export default App;

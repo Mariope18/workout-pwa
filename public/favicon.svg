@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B57D0" />
+      <stop offset="100%" stop-color="#0842A0" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Dumbbell bar -->
+    <line x1="154" y1="256" x2="358" y2="256" stroke-width="24" />
+    <!-- Left plates -->
+    <rect x="116" y="168" width="44" height="176" rx="18" fill="#FFFFFF" stroke="none" />
+    <rect x="74" y="196" width="32" height="120" rx="14" fill="#D3E3FD" stroke="none" />
+    <!-- Right plates -->
+    <rect x="352" y="168" width="44" height="176" rx="18" fill="#FFFFFF" stroke="none" />
+    <rect x="406" y="196" width="32" height="120" rx="14" fill="#D3E3FD" stroke="none" />
+    <!-- Subtle activity pulse badge -->
+    <circle cx="384" cy="128" r="34" fill="#A8DAB5" stroke="none" />
+    <polyline points="366,129 378,141 402,116" stroke="#0B57D0" stroke-width="10" />
+  </g>
+</svg>
