@@ -1,19 +1,28 @@
 import {
+  Check,
   Cloud,
   CloudDownload,
   CloudUpload,
+  Copy,
   Download,
   Eye,
   EyeOff,
   Monitor,
   Moon,
   RotateCcw,
+  Share2,
+  Sparkles,
   Sun,
   Upload,
   Volume2,
   X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  buildAppsScriptCode,
+  copyTextToClipboard,
+  generateRandomPin,
+} from '../lib/appsScriptTemplate';
 import { formatTimestampIt } from '../lib/metrics';
 import { playTimerCompleteChime } from '../lib/sound';
 import { isSyncConfigured } from '../lib/sync';
@@ -30,8 +39,10 @@ interface SettingsSheetProps {
   onManualPull: () => void;
   onManualPush: () => void;
   onExportJson: () => void;
+  onShareJson: () => void;
   onImportJson: (file: File) => void;
   onResetTestLogs: () => void;
+  onShowToast: (text: string, tone?: 'info' | 'ok' | 'warn' | 'err') => void;
 }
 
 export function SettingsSheet({
@@ -45,14 +56,23 @@ export function SettingsSheet({
   onManualPull,
   onManualPush,
   onExportJson,
+  onShareJson,
   onImportJson,
   onResetTestLogs,
+  onShowToast,
 }: SettingsSheetProps) {
   const [urlInput, setUrlInput] = useState<string>(syncConfig.scriptUrl);
   const [tokenInput, setTokenInput] = useState<string>(syncConfig.secretToken);
   const [showToken, setShowToken] = useState<boolean>(false);
   const [confirmResetArmed, setConfirmResetArmed] = useState<boolean>(false);
+  const [copiedScript, setCopiedScript] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!copiedScript) return;
+    const t = window.setTimeout(() => setCopiedScript(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [copiedScript]);
 
   if (!open) return null;
 
@@ -245,16 +265,38 @@ export function SettingsSheet({
             </div>
 
             <div>
-              <label htmlFor="input-sync-token" className="block text-xs font-semibold mb-1">
-                Token / PIN segreto personale
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="input-sync-token" className="block text-xs font-semibold">
+                  Token / PIN segreto personale
+                </label>
+                <button
+                  id="btn-generate-pin"
+                  type="button"
+                  onClick={() => {
+                    const nextPin = generateRandomPin();
+                    setTokenInput(nextPin);
+                    setShowToken(true);
+                    onSaveSyncConfig(urlInput, nextPin, false);
+                    onShowToast('PIN generato e salvato su questo dispositivo.', 'ok');
+                  }}
+                  className="md-pill-btn px-2.5 py-1 text-[11px] font-semibold border inline-flex items-center gap-1 cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--md-surface)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-primary)',
+                  }}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Genera PIN</span>
+                </button>
+              </div>
               <div className="flex items-center gap-1.5">
                 <input
                   id="input-sync-token"
                   type={showToken ? 'text' : 'password'}
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Inserisci il tuo PIN segreto"
+                  placeholder="Inserisci o genera un PIN segreto"
                   className="w-full h-11 rounded-xl px-3 text-base border outline-none"
                   style={{
                     backgroundColor: 'var(--md-surface)',
@@ -277,6 +319,50 @@ export function SettingsSheet({
                   {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+            </div>
+
+            <div className="space-y-1.5 pt-0.5">
+              <button
+                id="btn-copy-apps-script"
+                type="button"
+                onClick={async () => {
+                  let activePin = tokenInput.trim();
+                  if (!activePin) {
+                    activePin = generateRandomPin();
+                    setTokenInput(activePin);
+                    setShowToken(true);
+                  }
+                  onSaveSyncConfig(urlInput, activePin, false);
+                  const code = buildAppsScriptCode(activePin);
+                  const copied = await copyTextToClipboard(code);
+                  if (copied) {
+                    setCopiedScript(true);
+                    onShowToast('Codice Apps Script copiato col tuo PIN!', 'ok');
+                  } else {
+                    onShowToast('Copia non riuscita dal browser: riprova.', 'warn');
+                  }
+                }}
+                className="md-pill-btn w-full min-h-[44px] px-3.5 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                style={{
+                  backgroundColor: copiedScript
+                    ? 'var(--lca-verde-bg)'
+                    : 'var(--md-secondary-container)',
+                  color: copiedScript
+                    ? 'var(--lca-verde-text)'
+                    : 'var(--md-on-secondary-container)',
+                }}
+              >
+                {copiedScript ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                <span>
+                  {copiedScript
+                    ? 'Codice copiato col tuo PIN!'
+                    : 'Copia codice Apps Script (già pronto col tuo PIN)'}
+                </span>
+              </button>
+              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
+                Quando sei al PC: apri questa pagina (o incolla lo script inviato), incollalo su{' '}
+                <strong>script.google.com</strong> e pubblica come App Web (<em>Chiunque</em>).
+              </p>
             </div>
           </div>
 
@@ -341,6 +427,20 @@ export function SettingsSheet({
           <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--md-on-surface-variant)' }}>
             Backup & Prova Generale
           </h3>
+
+          <button
+            id="btn-share-json"
+            type="button"
+            onClick={onShareJson}
+            className="md-pill-btn w-full min-h-[46px] px-4 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--md-secondary-container)',
+              color: 'var(--md-on-secondary-container)',
+            }}
+          >
+            <Share2 className="w-4 h-4" />
+            <span>Condividi dal Telefono (Drive / Chat PT / File)</span>
+          </button>
 
           <div className="grid grid-cols-2 gap-2">
             <button

@@ -5,6 +5,7 @@ import {
   CloudUpload,
   Flame,
   NotebookPen,
+  Share2,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -55,6 +56,7 @@ interface SessionViewProps {
     patch: { recovery?: string; kneeAndAnkle?: string }
   ) => void;
   onSaveAndSync: (weekNumber: number, dayNumber: number) => void;
+  onShareJson: () => void;
 }
 
 export function SessionView({
@@ -70,6 +72,7 @@ export function SessionView({
   onUpdateSessionMeta,
   onUpdateWeeklyNotes,
   onSaveAndSync,
+  onShareJson,
 }: SessionViewProps) {
   const { activeCycle } = db;
   const activeWeek =
@@ -456,26 +459,43 @@ export function SessionView({
           )}
         </div>
 
-        <button
-          id="btn-finish-session"
-          type="button"
-          disabled={isSyncing}
-          onClick={() => onSaveAndSync(activeWeek.weekNumber, activeDay.dayNumber)}
-          className="md-pill-btn w-full min-h-[52px] px-5 py-3.5 font-semibold text-base flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
-          style={{
-            backgroundColor: 'var(--md-primary)',
-            color: 'var(--md-on-primary)',
-          }}
-        >
-          <CloudUpload className="w-5 h-5" />
-          <span>
-            {isSyncing
-              ? 'Sincronizzazione in corso...'
-              : isDriveConfigured
-                ? 'Salva & Sincronizza'
-                : 'Salva Seduta (Locale)'}
-          </span>
-        </button>
+        <div className="space-y-2.5">
+          <button
+            id="btn-finish-session"
+            type="button"
+            disabled={isSyncing}
+            onClick={() => onSaveAndSync(activeWeek.weekNumber, activeDay.dayNumber)}
+            className="md-pill-btn w-full min-h-[52px] px-5 py-3.5 font-semibold text-base flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
+            style={{
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
+            }}
+          >
+            <CloudUpload className="w-5 h-5" />
+            <span>
+              {isSyncing
+                ? 'Sincronizzazione in corso...'
+                : isDriveConfigured
+                  ? 'Salva & Sincronizza'
+                  : 'Salva Seduta (Locale)'}
+            </span>
+          </button>
+
+          <button
+            id="btn-session-share-json"
+            type="button"
+            onClick={onShareJson}
+            className="md-pill-btn w-full min-h-[46px] px-4 py-2.5 text-sm font-semibold border flex items-center justify-center gap-2 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--md-secondary-container)',
+              borderColor: 'transparent',
+              color: 'var(--md-on-secondary-container)',
+            }}
+          >
+            <Share2 className="w-4 h-4" />
+            <span>Condividi file allenamento dal telefono</span>
+          </button>
+        </div>
       </section>
 
       <TechniqueSheet

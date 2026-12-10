@@ -23,6 +23,7 @@ import {
   makeDayKey,
   resetTestLogs,
 } from './lib/metrics';
+import { shareOrDownloadWorkoutDb } from './lib/share';
 import { primeAudioContext } from './lib/sound';
 import {
   applyThemeToDocument,
@@ -547,6 +548,15 @@ export function App() {
     showToast('Backup workout_db.json esportato.', 'ok');
   };
 
+  const handleShareJson = async () => {
+    const outcome = await shareOrDownloadWorkoutDb(db);
+    if (outcome === 'shared') {
+      showToast('File workout_db.json condiviso!', 'ok');
+    } else if (outcome === 'downloaded') {
+      showToast('Backup workout_db.json scaricato.', 'ok');
+    }
+  };
+
   const handleImportJson = async (file: File) => {
     try {
       const text = await file.text();
@@ -762,6 +772,7 @@ export function App() {
             onUpdateSessionMeta={handleUpdateSessionMeta}
             onUpdateWeeklyNotes={handleUpdateWeeklyNotes}
             onSaveAndSync={handleSaveAndSyncSession}
+            onShareJson={() => void handleShareJson()}
           />
         )}
 
@@ -895,8 +906,10 @@ export function App() {
         onManualPull={() => void handleManualPull()}
         onManualPush={() => void executePush(db, false)}
         onExportJson={handleExportJson}
+        onShareJson={() => void handleShareJson()}
         onImportJson={(f) => void handleImportJson(f)}
         onResetTestLogs={handleResetTestLogs}
+        onShowToast={showToast}
       />
 
       {/* Drive Conflict Resolution Dialog */}
