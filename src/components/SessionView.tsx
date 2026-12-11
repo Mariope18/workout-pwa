@@ -7,7 +7,7 @@ import {
   NotebookPen,
   Share2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   getDayStats,
   getDayStatusLabel,
@@ -29,7 +29,6 @@ interface SessionViewProps {
   selectedSession: SessionPointer;
   isSyncing: boolean;
   isDriveConfigured: boolean;
-  onSelectSession: (ptr: SessionPointer) => void;
   onToggleWarmup: (weekNumber: number, dayNumber: number, completed: boolean) => void;
   onUpdateSet: (
     weekNumber: number,
@@ -64,7 +63,6 @@ export function SessionView({
   selectedSession,
   isSyncing,
   isDriveConfigured,
-  onSelectSession,
   onToggleWarmup,
   onUpdateSet,
   onUpdateExerciseNote,
@@ -83,25 +81,24 @@ export function SessionView({
     activeWeek?.days[0];
 
   const [warmupOpen, setWarmupOpen] = useState<boolean>(() => !(activeDay?.warmupCompleted ?? false));
+  const [headerLcaOpen, setHeaderLcaOpen] = useState<boolean>(false);
   const [weeklyNotesOpen, setWeeklyNotesOpen] = useState<boolean>(false);
   const [techniqueExercise, setTechniqueExercise] = useState<ExerciseEntry | null>(null);
+
+  useEffect(() => {
+    setWarmupOpen(!(activeDay?.warmupCompleted ?? false));
+    setHeaderLcaOpen(false);
+  }, [selectedSession.weekNumber, selectedSession.dayNumber]);
 
   if (!activeWeek || !activeDay) return null;
 
   const stats = getDayStats(activeDay);
-  const selectValue = `${activeWeek.weekNumber}-${activeDay.dayNumber}`;
+  const progressPct =
+    stats.totalSets > 0 ? Math.round((stats.completedSets / stats.totalSets) * 100) : 0;
 
-  const handleSessionPickerChange = (raw: string) => {
-    const [wStr, dStr] = raw.split('-');
-    const weekNumber = Number(wStr);
-    const dayNumber = Number(dStr);
-    if (Number.isFinite(weekNumber) && Number.isFinite(dayNumber)) {
-      onSelectSession({ weekNumber, dayNumber });
-      const targetWeek = activeCycle.weeks.find((w) => w.weekNumber === weekNumber);
-      const targetDay = targetWeek?.days.find((d) => d.dayNumber === dayNumber);
-      setWarmupOpen(!(targetDay?.warmupCompleted ?? false));
-    }
-  };
+  const focusSubtitle = activeDay.title.includes('·')
+    ? activeDay.title.split('·').slice(1).join('·').trim()
+    : activeDay.title;
 
   const handleToggleWarmupClick = () => {
     const next = !activeDay.warmupCompleted;
@@ -115,49 +112,85 @@ export function SessionView({
     <div className="space-y-4 pb-6">
       <h1 className="sr-only">Seduta Attiva</h1>
 
-      {/* Compact Session Bar */}
-      <section className="md-card p-3.5 space-y-2.5" aria-label="Intestazione seduta attiva">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <label htmlFor="select-session-picker" className="sr-only">
-              Seleziona settimana e giorno di allenamento
-            </label>
-            <select
-              id="select-session-picker"
-              value={selectValue}
-              onChange={(e) => handleSessionPickerChange(e.target.value)}
-              className="w-full h-10 rounded-xl px-3 text-base font-semibold border outline-none cursor-pointer"
-              style={{
-                backgroundColor: 'var(--md-surface-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-            >
-              {activeCycle.weeks.map((w) =>
-                w.days.map((d) => (
-                  <option key={`${w.weekNumber}-${d.dayNumber}`} value={`${w.weekNumber}-${d.dayNumber}`}>
-                    Sett. {w.weekNumber} · G{d.dayNumber} ({d.sessionCode}) — {getDayStatusLabel(d.status)}
-                  </option>
-                ))
-              )}
-            </select>
+      {/* Clean Fixed Active Session Header */}
+      <section className="md-card p-4 space-y-3" aria-label="Intestazione seduta attiva">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-xs font-semibold uppercase tracking-wide whitespace-nowrap" style={{ color: 'var(--md-primary)' }}>
+                Sett. {activeWeek.weekNumber} · Giorno {activeDay.dayNumber} · Seduta {activeDay.sessionCode}
+              </p>
+              <span
+                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                style={{
+                  backgroundColor:
+                    activeDay.status === 'completed'
+                      ? 'var(--lca-verde-bg)'
+                      : 'var(--md-surface-low)',
+                  color:
+                    activeDay.status === 'completed'
+                      ? 'var(--lca-verde-text)'
+                      : 'var(--md-on-surface-variant)',
+                }}
+              >
+                {getDayStatusLabel(activeDay.status)}
+              </span>
+            </div>
+            <h2 className="text-base font-bold leading-snug">{focusSubtitle}</h2>
           </div>
-          <LcaBadge status={activeDay.lcaStatus} compact />
+
+          <button
+            id="btn-session-header-lca"
+            type="button"
+            onClick={() => setHeaderLcaOpen((v) => !v)}
+            aria-expanded={headerLcaOpen}
+            aria-label="Cambia stato Semaforo LCA"
+            className="shrink-0 cursor-pointer"
+          >
+            <LcaBadge status={activeDay.lcaStatus} />
+          </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium truncate" style={{ color: 'var(--md-on-surface-variant)' }}>
-            {activeDay.title}
-          </span>
-          <span
-            className="font-bold tabular-nums shrink-0 rounded-full px-2.5 py-0.5"
-            style={{
-              backgroundColor: 'var(--md-primary-container)',
-              color: 'var(--md-on-primary-container)',
-            }}
+        {headerLcaOpen && (
+          <div
+            className="pt-2.5 border-t space-y-2"
+            style={{ borderColor: 'var(--md-outline-variant)' }}
           >
-            {stats.completedSets}/{stats.totalSets} serie
-          </span>
+            <p className="text-xs font-semibold" style={{ color: 'var(--md-on-surface-variant)' }}>
+              Aggiorna Semaforo LCA · Ginocchio Dx
+            </p>
+            <LcaSelector
+              idPrefix="chip-header-lca"
+              value={activeDay.lcaStatus}
+              onChange={(status) => {
+                onUpdateLca(activeWeek.weekNumber, activeDay.dayNumber, status);
+                setHeaderLcaOpen(false);
+              }}
+              guidanceText={activeCycle.rules.trafficLight[activeDay.lcaStatus]}
+            />
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span style={{ color: 'var(--md-on-surface-variant)' }}>Avanzamento seduta</span>
+            <span className="font-bold tabular-nums" style={{ color: 'var(--md-primary)' }}>
+              {stats.completedSets}/{stats.totalSets} serie
+            </span>
+          </div>
+          <div
+            className="h-2 w-full rounded-full overflow-hidden"
+            style={{ backgroundColor: 'var(--md-surface-container)' }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${progressPct}%`,
+                backgroundColor:
+                  progressPct === 100 ? 'var(--lca-verde-active)' : 'var(--md-primary)',
+              }}
+            />
+          </div>
         </div>
       </section>
 

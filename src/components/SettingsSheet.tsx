@@ -7,12 +7,14 @@ import {
   Download,
   Eye,
   EyeOff,
+  Lock,
   Monitor,
   Moon,
   RotateCcw,
   Share2,
   Sparkles,
   Sun,
+  Unlock,
   Upload,
   Volume2,
   X,
@@ -222,6 +224,39 @@ export function SettingsSheet({
           </div>
         </section>
 
+        {/* Blocco sequenziale sedute */}
+        <section className="space-y-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--md-on-surface-variant)' }}>
+            Progressione Sedute
+          </h3>
+          <button
+            id="btn-toggle-sequential-lock"
+            type="button"
+            onClick={() => onUpdatePrefs({ sequentialLock: !prefs.sequentialLock })}
+            className="md-pill-btn w-full min-h-[44px] px-4 text-xs font-semibold border flex items-center justify-center gap-2 cursor-pointer"
+            style={{
+              backgroundColor: prefs.sequentialLock
+                ? 'var(--md-secondary-container)'
+                : 'var(--md-surface-low)',
+              color: prefs.sequentialLock
+                ? 'var(--md-on-secondary-container)'
+                : 'var(--md-on-surface-variant)',
+              borderColor: prefs.sequentialLock
+                ? 'var(--md-primary)'
+                : 'var(--md-outline-variant)',
+            }}
+          >
+            {prefs.sequentialLock ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+            <span>
+              Blocco sequenziale giorni/settimane: {prefs.sequentialLock ? 'ON' : 'OFF'}
+            </span>
+          </button>
+          <p className="text-[11px] leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
+            Quando è attivo, i giorni futuri sono consultabili in anteprima ma richiedono conferma
+            prima di essere avviati.
+          </p>
+        </section>
+
         {/* Sync Google Drive (Apps Script) */}
         <section
           className="rounded-2xl p-4 border space-y-3"
@@ -296,7 +331,7 @@ export function SettingsSheet({
                   type={showToken ? 'text' : 'password'}
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Inserisci o genera un PIN segreto"
+                  placeholder="Inserisci o genera PIN"
                   className="w-full h-11 rounded-xl px-3 text-base border outline-none"
                   style={{
                     backgroundColor: 'var(--md-surface)',

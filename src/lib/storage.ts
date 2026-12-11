@@ -20,6 +20,7 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   theme: 'system',
   soundEnabled: true,
   vibrationEnabled: true,
+  sequentialLock: true,
 };
 
 export const DEFAULT_SYNC_CONFIG: SyncConfig = {
@@ -129,6 +130,7 @@ export function loadUiPrefs(): UiPrefs {
       theme: parsed.theme === 'light' || parsed.theme === 'dark' || parsed.theme === 'system' ? parsed.theme : 'system',
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
       vibrationEnabled: typeof parsed.vibrationEnabled === 'boolean' ? parsed.vibrationEnabled : true,
+      sequentialLock: typeof parsed.sequentialLock === 'boolean' ? parsed.sequentialLock : true,
     };
   } catch {
     return DEFAULT_UI_PREFS;

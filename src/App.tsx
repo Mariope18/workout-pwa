@@ -6,10 +6,12 @@ import {
   Dumbbell,
   Home,
   Loader2,
+  Scale,
   Settings,
   TrendingUp,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BodyMetricsSheet } from './components/BodyMetricsSheet';
 import { ConflictDialog } from './components/ConflictDialog';
 import { HistoryView } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
@@ -47,6 +49,7 @@ import {
 import type {
   ActiveTimerState,
   AppTab,
+  BodyMeasurementEntry,
   LcaTrafficLight,
   SessionPointer,
   SetLog,
@@ -69,10 +72,14 @@ export function App() {
   const [timer, setTimer] = useState<ActiveTimerState | null>(() => loadTimerState());
 
   const [activeTab, setActiveTab] = useState<AppTab>('home');
-  const [selectedSession, setSelectedSession] = useState<SessionPointer>(() =>
+  const [homePreviewSession, setHomePreviewSession] = useState<SessionPointer>(() =>
+    findNextSession(loadWorkoutDbSync())
+  );
+  const [activeWorkoutSession, setActiveWorkoutSession] = useState<SessionPointer>(() =>
     findNextSession(loadWorkoutDbSync())
   );
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [bodyMetricsOpen, setBodyMetricsOpen] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<{ text: string; tone: 'info' | 'ok' | 'warn' | 'err' } | null>(null);
   const [conflictState, setConflictState] = useState<{
@@ -222,7 +229,8 @@ export function App() {
   // Handlers for Workout mutations
   const handleStartWorkout = useCallback(
     (ptr: SessionPointer) => {
-      setSelectedSession(ptr);
+      setHomePreviewSession(ptr);
+      setActiveWorkoutSession(ptr);
       persistDbChange((prev) => {
         const next = structuredClone(prev);
         const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === ptr.weekNumber);
@@ -254,18 +262,41 @@ export function App() {
     [persistDbChange]
   );
 
-  const handleUpdateBodyweight = useCallback(
-    (weekNumber: number, kg: number | null) => {
+  const handleAddMeasurement = useCallback(
+    (entry: Omit<BodyMeasurementEntry, 'id'>) => {
+      const id = `bm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       persistDbChange((prev) => {
         const next = structuredClone(prev);
-        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
-        if (w) {
-          w.bodyweightKg = kg;
+        const list = [...(next.bodyMeasurements ?? []), { id, ...entry }].sort((a, b) =>
+          b.date.localeCompare(a.date)
+        );
+        next.bodyMeasurements = list;
+
+        // Mantieni allineato anche il peso della settimana corrente nel JSON per il PT
+        if (entry.bodyweightKg !== null) {
+          const cur = findNextSession(next);
+          const wk = next.activeCycle.weeks.find((w) => w.weekNumber === cur.weekNumber);
+          if (wk) {
+            wk.bodyweightKg = entry.bodyweightKg;
+          }
         }
         return next;
-      }, makeDayKey(weekNumber, 1));
+      });
+      showToast('Misurazione salvata!', 'ok');
     },
-    [persistDbChange]
+    [persistDbChange, showToast]
+  );
+
+  const handleDeleteMeasurement = useCallback(
+    (id: string) => {
+      persistDbChange((prev) => {
+        const next = structuredClone(prev);
+        next.bodyMeasurements = (next.bodyMeasurements ?? []).filter((m) => m.id !== id);
+        return next;
+      });
+      showToast('Misurazione rimossa.', 'info');
+    },
+    [persistDbChange, showToast]
   );
 
   const handleToggleWarmup = useCallback(
@@ -490,6 +521,8 @@ export function App() {
       setSyncConfig(nextCfg);
 
       if (updatedSnapshot) {
+        const nextPtr = findNextSession(updatedSnapshot);
+        setHomePreviewSession(nextPtr);
         await executePush(updatedSnapshot, false);
       }
     },
@@ -567,7 +600,9 @@ export function App() {
       }
       await saveWorkoutDb(parsed);
       setDb(parsed);
-      setSelectedSession(findNextSession(parsed));
+      const nextPtr = findNextSession(parsed);
+      setHomePreviewSession(nextPtr);
+      setActiveWorkoutSession(nextPtr);
       setSyncConfig((prev) => {
         const next = { ...prev, dirty: true };
         saveSyncConfig(next);
@@ -583,7 +618,9 @@ export function App() {
     const cleaned = resetTestLogs(db);
     void saveWorkoutDb(cleaned);
     setDb(cleaned);
-    setSelectedSession(findNextSession(cleaned));
+    const nextPtr = findNextSession(cleaned);
+    setHomePreviewSession(nextPtr);
+    setActiveWorkoutSession(nextPtr);
     handleSkipTimer();
     setSyncConfig((prev) => {
       const next: SyncConfig = {
@@ -608,12 +645,13 @@ export function App() {
     [db.activeCycle.weeks]
   );
 
-  // Sync chip appearance
+  // Sync chip appearance (compatto per lasciare spazio a Profilo & Misure + Impostazioni su mobile)
   const configured = isSyncConfigured(syncConfig);
   const syncChip = (() => {
     if (isSyncing) {
       return {
         label: 'Sync...',
+        title: 'Sincronizzazione con Google Drive in corso',
         bg: 'var(--md-primary-container)',
         text: 'var(--md-on-primary-container)',
         Icon: Loader2,
@@ -622,7 +660,8 @@ export function App() {
     }
     if (!configured) {
       return {
-        label: 'Solo locale',
+        label: 'Locale',
+        title: 'Modalità locale · Tocca per collegare Google Drive',
         bg: 'var(--md-surface-container)',
         text: 'var(--md-on-surface-variant)',
         Icon: Cloud,
@@ -631,7 +670,8 @@ export function App() {
     }
     if (syncConfig.lastSyncError) {
       return {
-        label: 'Errore sync',
+        label: 'Errore',
+        title: `Errore sincronizzazione: ${syncConfig.lastSyncError}`,
         bg: 'var(--lca-rosso-bg)',
         text: 'var(--lca-rosso-text)',
         Icon: CloudAlert,
@@ -640,7 +680,8 @@ export function App() {
     }
     if (syncConfig.dirty) {
       return {
-        label: 'Da sincronizzare',
+        label: 'Invia',
+        title: 'Modifiche locali da inviare su Google Drive',
         bg: 'var(--lca-giallo-bg)',
         text: 'var(--lca-giallo-text)',
         Icon: CloudAlert,
@@ -648,7 +689,8 @@ export function App() {
       };
     }
     return {
-      label: 'Sincronizzato',
+      label: 'Sync OK',
+      title: 'Sincronizzato con Google Drive',
       bg: 'var(--lca-verde-bg)',
       text: 'var(--lca-verde-text)',
       Icon: CheckCircle2,
@@ -714,7 +756,9 @@ export function App() {
               id="btn-sync-status"
               type="button"
               onClick={handleSyncChipClick}
-              className="md-pill-btn h-9 px-3 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              title={syncChip.title}
+              aria-label={syncChip.title}
+              className="md-pill-btn h-9 px-2.5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               style={{
                 backgroundColor: syncChip.bg,
                 color: syncChip.text,
@@ -725,17 +769,33 @@ export function App() {
             </button>
 
             <button
-              id="btn-open-settings"
+              id="btn-open-body-metrics"
               type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Apri impostazioni e sync Google Drive"
-              className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer"
+              onClick={() => setBodyMetricsOpen(true)}
+              title="Profilo, Peso & Misure Corporee"
+              aria-label="Apri Profilo, Peso e Misure Corporee"
+              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
               style={{
                 backgroundColor: 'var(--md-surface-low)',
                 color: 'var(--md-on-surface)',
               }}
             >
-              <Settings className="w-5 h-5" />
+              <Scale className="w-[18px] h-[18px]" />
+            </button>
+
+            <button
+              id="btn-open-settings"
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              title="Impostazioni & Sync Drive"
+              aria-label="Apri impostazioni e sync Google Drive"
+              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
+              style={{
+                backgroundColor: 'var(--md-surface-low)',
+                color: 'var(--md-on-surface)',
+              }}
+            >
+              <Settings className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
@@ -750,21 +810,19 @@ export function App() {
         {activeTab === 'home' && (
           <HomeView
             db={db}
-            selectedSession={selectedSession}
-            onSelectSession={setSelectedSession}
+            selectedSession={homePreviewSession}
+            sequentialLock={prefs.sequentialLock}
+            onSelectSession={setHomePreviewSession}
             onStartWorkout={handleStartWorkout}
-            onUpdateLca={handleUpdateLca}
-            onUpdateBodyweight={handleUpdateBodyweight}
           />
         )}
 
         {activeTab === 'session' && (
           <SessionView
             db={db}
-            selectedSession={selectedSession}
+            selectedSession={activeWorkoutSession}
             isSyncing={isSyncing}
             isDriveConfigured={configured}
-            onSelectSession={setSelectedSession}
             onToggleWarmup={handleToggleWarmup}
             onUpdateSet={handleUpdateSet}
             onUpdateExerciseNote={handleUpdateExerciseNote}
@@ -776,13 +834,16 @@ export function App() {
           />
         )}
 
-        {activeTab === 'guide' && <ProgramGuideView db={db} />}
+        {activeTab === 'guide' && (
+          <ProgramGuideView db={db} sequentialLock={prefs.sequentialLock} />
+        )}
 
         {activeTab === 'history' && (
           <HistoryView
             db={db}
             onOpenSession={(ptr) => {
-              setSelectedSession(ptr);
+              setActiveWorkoutSession(ptr);
+              setHomePreviewSession(ptr);
               setActiveTab('session');
             }}
           />
@@ -893,6 +954,15 @@ export function App() {
           })}
         </div>
       </nav>
+
+      {/* Body Metrics & Profile Sheet */}
+      <BodyMetricsSheet
+        open={bodyMetricsOpen}
+        db={db}
+        onClose={() => setBodyMetricsOpen(false)}
+        onAddMeasurement={handleAddMeasurement}
+        onDeleteMeasurement={handleDeleteMeasurement}
+      />
 
       {/* Settings & Drive Config Sheet */}
       <SettingsSheet

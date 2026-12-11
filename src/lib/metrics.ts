@@ -118,6 +118,78 @@ export function findNextSession(db: WorkoutDatabase): SessionPointer {
   };
 }
 
+export interface SessionLockInfo {
+  locked: boolean;
+  blockingSession: {
+    weekNumber: number;
+    dayNumber: number;
+    sessionCode: string;
+  } | null;
+}
+
+export function getSessionLockInfo(
+  db: WorkoutDatabase,
+  ptr: SessionPointer,
+  sequentialLock: boolean
+): SessionLockInfo {
+  if (!sequentialLock) {
+    return { locked: false, blockingSession: null };
+  }
+
+  const flat: Array<{ weekNumber: number; dayNumber: number; sessionCode: string; status: DayStatus }> = [];
+  for (const w of db.activeCycle.weeks) {
+    for (const d of w.days) {
+      flat.push({
+        weekNumber: w.weekNumber,
+        dayNumber: d.dayNumber,
+        sessionCode: d.sessionCode,
+        status: d.status,
+      });
+    }
+  }
+
+  const targetIdx = flat.findIndex(
+    (item) => item.weekNumber === ptr.weekNumber && item.dayNumber === ptr.dayNumber
+  );
+  if (targetIdx === -1) return { locked: false, blockingSession: null };
+
+  const targetItem = flat[targetIdx];
+  if (targetItem.status === 'completed' || targetItem.status === 'in_progress') {
+    return { locked: false, blockingSession: null };
+  }
+
+  const nextPtr = findNextSession(db);
+  const nextIdx = flat.findIndex(
+    (item) => item.weekNumber === nextPtr.weekNumber && item.dayNumber === nextPtr.dayNumber
+  );
+  if (nextIdx === -1 || targetIdx <= nextIdx) {
+    return { locked: false, blockingSession: null };
+  }
+
+  const blocking = flat[nextIdx];
+  return {
+    locked: true,
+    blockingSession: {
+      weekNumber: blocking.weekNumber,
+      dayNumber: blocking.dayNumber,
+      sessionCode: blocking.sessionCode,
+    },
+  };
+}
+
+export function isWeekLocked(
+  db: WorkoutDatabase,
+  weekNumber: number,
+  sequentialLock: boolean
+): boolean {
+  if (!sequentialLock) return false;
+  const week = db.activeCycle.weeks.find((w) => w.weekNumber === weekNumber);
+  if (!week || week.days.length === 0) return false;
+  return week.days.every(
+    (d) => getSessionLockInfo(db, { weekNumber, dayNumber: d.dayNumber }, true).locked
+  );
+}
+
 export function getDayStats(day: WorkoutDay): {
   completedSets: number;
   totalSets: number;

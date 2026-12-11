@@ -114,6 +114,21 @@ export interface AthleteProfile {
   clinicalNotes: ClinicalNotes;
 }
 
+export interface BodyMeasurementEntry {
+  id: string;
+  date: string;
+  bodyweightKg: number | null;
+  thighRightCm: number | null;
+  thighLeftCm: number | null;
+  ankleRightCm: number | null;
+  ankleLeftCm: number | null;
+  waistCm: number | null;
+  chestCm: number | null;
+  armCm: number | null;
+  calfCm: number | null;
+  note: string;
+}
+
 export interface WorkoutDatabase {
   schemaVersion: number;
   updatedAt: string;
@@ -121,6 +136,7 @@ export interface WorkoutDatabase {
   athlete: AthleteProfile;
   activeCycle: ActiveCycle;
   archivedCycles: unknown[];
+  bodyMeasurements?: BodyMeasurementEntry[];
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -129,6 +145,7 @@ export interface UiPrefs {
   theme: ThemeMode;
   soundEnabled: boolean;
   vibrationEnabled: boolean;
+  sequentialLock: boolean;
 }
 
 export interface SyncConfig {

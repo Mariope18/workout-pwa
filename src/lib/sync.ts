@@ -234,5 +234,18 @@ export function mergeRemoteAndLocal(
     };
   });
 
+  if (remoteDb.bodyMeasurements || localDb.bodyMeasurements) {
+    const byId = new Map<string, NonNullable<WorkoutDatabase['bodyMeasurements']>[number]>();
+    for (const m of remoteDb.bodyMeasurements ?? []) {
+      byId.set(m.id, m);
+    }
+    for (const m of localDb.bodyMeasurements ?? []) {
+      byId.set(m.id, m);
+    }
+    merged.bodyMeasurements = Array.from(byId.values()).sort((a, b) =>
+      b.date.localeCompare(a.date)
+    );
+  }
+
   return merged;
 }
