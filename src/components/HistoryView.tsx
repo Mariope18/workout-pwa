@@ -332,8 +332,9 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
         </section>
       )}
 
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
       {/* Trend 1RM Stimato */}
-      <section className="md-card p-4 space-y-3" aria-label="Trend 1RM stimato per esercizio">
+      <section className="md-card p-4 space-y-3 lg:col-span-6" aria-label="Trend 1RM stimato per esercizio">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
@@ -479,7 +480,7 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
       </section>
 
       {/* Cronologia Sedute & Semaforo LCA */}
-      <section className="md-card p-4 space-y-3" aria-label="Elenco sedute e cronologia LCA">
+      <section className="md-card p-4 space-y-3 lg:col-span-6" aria-label="Elenco sedute e cronologia LCA">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
@@ -670,6 +671,7 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
           )}
         </div>
       </section>
+      </div>
 
       {/* Foglio di sola lettura per sedute di mesocicli archiviati */}
       {archivedPreview && (

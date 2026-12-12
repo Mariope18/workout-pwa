@@ -117,8 +117,10 @@ export function SessionView({
     <div className="space-y-4 pb-6">
       <h1 className="sr-only">Seduta Attiva</h1>
 
+      {/* Top Row: Fixed Session Header + Collapsible Warmup */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       {/* Clean Fixed Active Session Header */}
-      <section className="md-card p-4 space-y-3" aria-label="Intestazione seduta attiva">
+      <section className="md-card p-4 space-y-3 lg:col-span-7" aria-label="Intestazione seduta attiva">
         <div className="flex items-start justify-between gap-2.5">
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
@@ -202,7 +204,7 @@ export function SessionView({
       {/* Collapsible Warmup 7' */}
       <section
         id="card-warmup"
-        className="md-card overflow-hidden"
+        className="md-card overflow-hidden lg:col-span-5"
         aria-label="Riscaldamento 7 minuti"
       >
         <div className="p-3.5 flex items-center justify-between gap-3">
@@ -284,9 +286,10 @@ export function SessionView({
           </div>
         )}
       </section>
+      </div>
 
       {/* Exercise Cards */}
-      <div className="space-y-3.5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {activeDay.exercises.map((exercise) => (
           <ExerciseCard
             key={exercise.id}

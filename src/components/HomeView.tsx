@@ -76,280 +76,282 @@ export function HomeView({
     : activeDay.title;
 
   return (
-    <div className="space-y-3.5">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
       <h1 className="sr-only">Home · Prossima Seduta</h1>
 
-      {/* Hero Card compatta · Prossima Seduta / Anteprima */}
-      <section
-        aria-label={lockInfo.locked ? 'Anteprima seduta bloccata' : 'Prossima seduta in programma'}
-        className="rounded-2xl p-4 border transition-colors"
-        style={{
-          backgroundColor: lockInfo.locked
-            ? 'var(--md-surface-container)'
-            : 'var(--md-primary-container)',
-          color: lockInfo.locked
-            ? 'var(--md-on-surface)'
-            : 'var(--md-on-primary-container)',
-          borderColor: lockInfo.locked ? 'var(--md-outline-variant)' : 'transparent',
-          boxShadow: 'var(--md-shadow)',
-        }}
-      >
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold truncate"
-            style={{
-              backgroundColor: 'var(--md-surface)',
-              color: 'var(--md-on-surface)',
-            }}
-          >
-            {lockInfo.locked ? (
-              <Lock className="w-3 h-3 shrink-0" style={{ color: 'var(--md-on-surface-variant)' }} />
-            ) : (
-              <Sparkles className="w-3 h-3 shrink-0" style={{ color: 'var(--md-primary)' }} />
-            )}
-            <span className="truncate">
-              Sett. {activeWeek.weekNumber} · G{activeDay.dayNumber} · Seduta {activeDay.sessionCode}
-            </span>
-          </span>
-          {lockInfo.locked ? (
+      <div className="lg:col-span-5 space-y-4">
+        {/* Hero Card compatta · Prossima Seduta / Anteprima */}
+        <section
+          aria-label={lockInfo.locked ? 'Anteprima seduta bloccata' : 'Prossima seduta in programma'}
+          className="rounded-2xl p-4 border transition-colors"
+          style={{
+            backgroundColor: lockInfo.locked
+              ? 'var(--md-surface-container)'
+              : 'var(--md-primary-container)',
+            color: lockInfo.locked
+              ? 'var(--md-on-surface)'
+              : 'var(--md-on-primary-container)',
+            borderColor: lockInfo.locked ? 'var(--md-outline-variant)' : 'transparent',
+            boxShadow: 'var(--md-shadow)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
             <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold truncate"
               style={{
                 backgroundColor: 'var(--md-surface)',
-                color: 'var(--md-on-surface-variant)',
-              }}
-            >
-              <Lock className="w-3 h-3" />
-              <span>Solo lettura</span>
-            </span>
-          ) : (
-            <LcaBadge status={activeDay.lcaStatus} compact />
-          )}
-        </div>
-
-        <h2 className="text-base font-bold leading-snug mb-1.5">{focusSubtitle}</h2>
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium opacity-90 mb-3">
-          <span className="inline-flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5 opacity-80" />
-            <span>{activeCycle.sessionDurationMin} min</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <CalendarDays className="w-3.5 h-3.5 opacity-80" />
-            <span>
-              {activeDay.date
-                ? formatDisplayDateIt(activeDay.date)
-                : getDayStatusLabel(activeDay.status)}
-            </span>
-          </span>
-          <span className="inline-flex items-center gap-1 tabular-nums">
-            <Activity className="w-3.5 h-3.5 opacity-80" />
-            <span>
-              {stats.completedSets}/{stats.totalSets} serie
-            </span>
-          </span>
-        </div>
-
-        {stats.completedSets > 0 && (
-          <div className="mb-3">
-            <div className="h-1.5 w-full rounded-full overflow-hidden bg-white/40">
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${progressPct}%`,
-                  backgroundColor: 'var(--md-primary)',
-                }}
-              />
-            </div>
-          </div>
-        )}
-
-        {lockInfo.locked ? (
-          <div className="space-y-2">
-            {lockInfo.blockingSession && (
-              <p className="text-[11px] font-medium leading-snug" style={{ color: 'var(--md-on-surface-variant)' }}>
-                Completa prima{' '}
-                <strong>
-                  Sett. {lockInfo.blockingSession.weekNumber} · G
-                  {lockInfo.blockingSession.dayNumber} ({lockInfo.blockingSession.sessionCode})
-                </strong>
-                . Sotto puoi consultare gli esercizi.
-              </p>
-            )}
-            <button
-              id="btn-unlock-workout"
-              type="button"
-              onClick={() => setUnlockModalOpen(true)}
-              className="md-pill-btn w-full min-h-[44px] px-4 py-2 font-semibold text-sm border flex items-center justify-center gap-2 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--md-surface)',
-                borderColor: 'var(--md-outline-variant)',
                 color: 'var(--md-on-surface)',
               }}
             >
-              <Lock className="w-4 h-4" />
-              <span>Sblocca per iniziare comunque</span>
-            </button>
-          </div>
-        ) : (
-          <button
-            id="btn-start-workout"
-            type="button"
-            onClick={() =>
-              onStartWorkout({
-                weekNumber: activeWeek.weekNumber,
-                dayNumber: activeDay.dayNumber,
-              })
-            }
-            className="md-pill-btn w-full min-h-[44px] px-4 py-2.5 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-            style={{
-              backgroundColor: 'var(--md-primary)',
-              color: 'var(--md-on-primary)',
-            }}
-          >
-            <Play className="w-4 h-4 fill-current" />
-            <span>{ctaLabel}</span>
-          </button>
-        )}
-
-        {isViewingDifferentFromCurrent && (
-          <button
-            id="btn-jump-current-session"
-            type="button"
-            onClick={() => onSelectSession(currentPtr)}
-            className="mt-2 w-full py-1 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-            style={{
-              color: lockInfo.locked ? 'var(--md-primary)' : 'var(--md-on-primary-container)',
-            }}
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>
-              Torna alla seduta attuale (Sett. {currentPtr.weekNumber} · G{currentPtr.dayNumber})
+              {lockInfo.locked ? (
+                <Lock className="w-3 h-3 shrink-0" style={{ color: 'var(--md-on-surface-variant)' }} />
+              ) : (
+                <Sparkles className="w-3 h-3 shrink-0" style={{ color: 'var(--md-primary)' }} />
+              )}
+              <span className="truncate">
+                Sett. {activeWeek.weekNumber} · G{activeDay.dayNumber} · Seduta {activeDay.sessionCode}
+              </span>
             </span>
-          </button>
-        )}
-      </section>
-
-      {/* Selettore Rapido Settimana & Giorno (lettura libera, lucchetto visivo su giorni futuri) */}
-      <section className="md-card p-4 space-y-3" aria-label="Selettore rapido settimana e giorno">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold" style={{ color: 'var(--md-on-surface)' }}>
-            Settimane & Giorni
-          </h2>
-          <span className="text-xs" style={{ color: 'var(--md-on-surface-variant)' }}>
-            {sequentialLock ? 'Tocca per anteprima' : `${activeCycle.weeks.length} settimane`}
-          </span>
-        </div>
-
-        {/* Week pills */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-          {activeCycle.weeks.map((week) => {
-            const isSelected = week.weekNumber === activeWeek.weekNumber;
-            const completedDays = week.days.filter((d) => d.status === 'completed').length;
-            const weekLocked = isWeekLocked(db, week.weekNumber, sequentialLock);
-            return (
-              <button
-                key={week.weekNumber}
-                id={`btn-select-week-${week.weekNumber}`}
-                type="button"
-                onClick={() => {
-                  const firstOpen =
-                    week.days.find((d) => d.status !== 'completed') ?? week.days[0];
-                  onSelectSession({
-                    weekNumber: week.weekNumber,
-                    dayNumber: firstOpen?.dayNumber ?? 1,
-                  });
-                }}
-                className="md-pill-btn shrink-0 min-h-[40px] px-4 py-1.5 text-sm font-medium border flex items-center gap-1.5 cursor-pointer"
+            {lockInfo.locked ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold shrink-0"
                 style={{
-                  backgroundColor: isSelected
-                    ? 'var(--md-secondary-container)'
-                    : 'var(--md-surface-low)',
-                  color: isSelected
-                    ? 'var(--md-on-secondary-container)'
-                    : 'var(--md-on-surface-variant)',
-                  borderColor: isSelected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                  opacity: weekLocked && !isSelected ? 0.78 : 1,
+                  backgroundColor: 'var(--md-surface)',
+                  color: 'var(--md-on-surface-variant)',
                 }}
               >
-                {weekLocked && <Lock className="w-3.5 h-3.5 shrink-0" />}
-                <span>Settimana {week.weekNumber}</span>
-                <span className="text-xs opacity-80 tabular-nums">
-                  ({completedDays}/{week.days.length})
-                </span>
+                <Lock className="w-3 h-3" />
+                <span>Solo lettura</span>
+              </span>
+            ) : (
+              <LcaBadge status={activeDay.lcaStatus} compact />
+            )}
+          </div>
+
+          <h2 className="text-base font-bold leading-snug mb-1.5">{focusSubtitle}</h2>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium opacity-90 mb-3">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 opacity-80" />
+              <span>{activeCycle.sessionDurationMin} min</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays className="w-3.5 h-3.5 opacity-80" />
+              <span>
+                {activeDay.date
+                  ? formatDisplayDateIt(activeDay.date)
+                  : getDayStatusLabel(activeDay.status)}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Activity className="w-3.5 h-3.5 opacity-80" />
+              <span>
+                {stats.completedSets}/{stats.totalSets} serie
+              </span>
+            </span>
+          </div>
+
+          {stats.completedSets > 0 && (
+            <div className="mb-3">
+              <div className="h-1.5 w-full rounded-full overflow-hidden bg-white/40">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${progressPct}%`,
+                    backgroundColor: 'var(--md-primary)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {lockInfo.locked ? (
+            <div className="space-y-2">
+              {lockInfo.blockingSession && (
+                <p className="text-[11px] font-medium leading-snug" style={{ color: 'var(--md-on-surface-variant)' }}>
+                  Completa prima{' '}
+                  <strong>
+                    Sett. {lockInfo.blockingSession.weekNumber} · G
+                    {lockInfo.blockingSession.dayNumber} ({lockInfo.blockingSession.sessionCode})
+                  </strong>
+                  . Sotto puoi consultare gli esercizi.
+                </p>
+              )}
+              <button
+                id="btn-unlock-workout"
+                type="button"
+                onClick={() => setUnlockModalOpen(true)}
+                className="md-pill-btn w-full min-h-[44px] px-4 py-2 font-semibold text-sm border flex items-center justify-center gap-2 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--md-surface)',
+                  borderColor: 'var(--md-outline-variant)',
+                  color: 'var(--md-on-surface)',
+                }}
+              >
+                <Lock className="w-4 h-4" />
+                <span>Sblocca per iniziare comunque</span>
               </button>
-            );
-          })}
-        </div>
+            </div>
+          ) : (
+            <button
+              id="btn-start-workout"
+              type="button"
+              onClick={() =>
+                onStartWorkout({
+                  weekNumber: activeWeek.weekNumber,
+                  dayNumber: activeDay.dayNumber,
+                })
+              }
+              className="md-pill-btn w-full min-h-[44px] px-4 py-2.5 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+              style={{
+                backgroundColor: 'var(--md-primary)',
+                color: 'var(--md-on-primary)',
+              }}
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>{ctaLabel}</span>
+            </button>
+          )}
 
-        {/* Day cards for selected week */}
-        <div className="grid grid-cols-3 gap-2">
-          {activeWeek.days.map((day) => {
-            const isSelected = day.dayNumber === activeDay.dayNumber;
-            const dayStats = getDayStats(day);
-            const isDone = day.status === 'completed';
-            const isProgress = day.status === 'in_progress';
-            const dayLocked = getSessionLockInfo(
-              db,
-              { weekNumber: activeWeek.weekNumber, dayNumber: day.dayNumber },
-              sequentialLock
-            ).locked;
+          {isViewingDifferentFromCurrent && (
+            <button
+              id="btn-jump-current-session"
+              type="button"
+              onClick={() => onSelectSession(currentPtr)}
+              className="mt-2 w-full py-1 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              style={{
+                color: lockInfo.locked ? 'var(--md-primary)' : 'var(--md-on-primary-container)',
+              }}
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>
+                Torna alla seduta attuale (Sett. {currentPtr.weekNumber} · G{currentPtr.dayNumber})
+              </span>
+            </button>
+          )}
+        </section>
 
-            return (
-              <button
-                key={day.dayNumber}
-                id={`btn-select-day-w${activeWeek.weekNumber}-d${day.dayNumber}`}
-                type="button"
-                onClick={() =>
-                  onSelectSession({
-                    weekNumber: activeWeek.weekNumber,
-                    dayNumber: day.dayNumber,
-                  })
-                }
-                className="rounded-2xl p-3 text-left border transition-all cursor-pointer flex flex-col justify-between min-h-[76px]"
-                style={{
-                  backgroundColor: isSelected
-                    ? 'var(--md-secondary-container)'
-                    : 'var(--md-surface-low)',
-                  color: isSelected
-                    ? 'var(--md-on-secondary-container)'
-                    : 'var(--md-on-surface)',
-                  borderColor: isSelected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                  opacity: dayLocked && !isSelected ? 0.72 : 1,
-                }}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-bold">
-                    G{day.dayNumber} · {day.sessionCode}
+        {/* Selettore Rapido Settimana & Giorno (lettura libera, lucchetto visivo su giorni futuri) */}
+        <section className="md-card p-4 space-y-3" aria-label="Selettore rapido settimana e giorno">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold" style={{ color: 'var(--md-on-surface)' }}>
+              Settimane & Giorni
+            </h2>
+            <span className="text-xs" style={{ color: 'var(--md-on-surface-variant)' }}>
+              {sequentialLock ? 'Tocca per anteprima' : `${activeCycle.weeks.length} settimane`}
+            </span>
+          </div>
+
+          {/* Week pills */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            {activeCycle.weeks.map((week) => {
+              const isSelected = week.weekNumber === activeWeek.weekNumber;
+              const completedDays = week.days.filter((d) => d.status === 'completed').length;
+              const weekLocked = isWeekLocked(db, week.weekNumber, sequentialLock);
+              return (
+                <button
+                  key={week.weekNumber}
+                  id={`btn-select-week-${week.weekNumber}`}
+                  type="button"
+                  onClick={() => {
+                    const firstOpen =
+                      week.days.find((d) => d.status !== 'completed') ?? week.days[0];
+                    onSelectSession({
+                      weekNumber: week.weekNumber,
+                      dayNumber: firstOpen?.dayNumber ?? 1,
+                    });
+                  }}
+                  className="md-pill-btn shrink-0 min-h-[40px] px-4 py-1.5 text-sm font-medium border flex items-center gap-1.5 cursor-pointer"
+                  style={{
+                    backgroundColor: isSelected
+                      ? 'var(--md-secondary-container)'
+                      : 'var(--md-surface-low)',
+                    color: isSelected
+                      ? 'var(--md-on-secondary-container)'
+                      : 'var(--md-on-surface-variant)',
+                    borderColor: isSelected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                    opacity: weekLocked && !isSelected ? 0.78 : 1,
+                  }}
+                >
+                  {weekLocked && <Lock className="w-3.5 h-3.5 shrink-0" />}
+                  <span>Settimana {week.weekNumber}</span>
+                  <span className="text-xs opacity-80 tabular-nums">
+                    ({completedDays}/{week.days.length})
                   </span>
-                  {isDone ? (
-                    <CheckCircle2
-                      className="w-4 h-4 shrink-0"
-                      style={{ color: 'var(--lca-verde-active)' }}
-                    />
-                  ) : dayLocked ? (
-                    <Lock
-                      className="w-3.5 h-3.5 shrink-0"
-                      style={{ color: 'var(--md-on-surface-variant)' }}
-                    />
-                  ) : isProgress ? (
-                    <span
-                      className="h-2 w-2 rounded-full shrink-0"
-                      style={{ backgroundColor: 'var(--md-primary)' }}
-                    />
-                  ) : null}
-                </div>
-                <span className="text-xs opacity-80 tabular-nums mt-1">
-                  {dayLocked ? 'Bloccato' : `${dayStats.completedSets}/${dayStats.totalSets} serie`}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Day cards for selected week */}
+          <div className="grid grid-cols-3 gap-2">
+            {activeWeek.days.map((day) => {
+              const isSelected = day.dayNumber === activeDay.dayNumber;
+              const dayStats = getDayStats(day);
+              const isDone = day.status === 'completed';
+              const isProgress = day.status === 'in_progress';
+              const dayLocked = getSessionLockInfo(
+                db,
+                { weekNumber: activeWeek.weekNumber, dayNumber: day.dayNumber },
+                sequentialLock
+              ).locked;
+
+              return (
+                <button
+                  key={day.dayNumber}
+                  id={`btn-select-day-w${activeWeek.weekNumber}-d${day.dayNumber}`}
+                  type="button"
+                  onClick={() =>
+                    onSelectSession({
+                      weekNumber: activeWeek.weekNumber,
+                      dayNumber: day.dayNumber,
+                    })
+                  }
+                  className="rounded-2xl p-3 text-left border transition-all cursor-pointer flex flex-col justify-between min-h-[76px]"
+                  style={{
+                    backgroundColor: isSelected
+                      ? 'var(--md-secondary-container)'
+                      : 'var(--md-surface-low)',
+                    color: isSelected
+                      ? 'var(--md-on-secondary-container)'
+                      : 'var(--md-on-surface)',
+                    borderColor: isSelected ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                    opacity: dayLocked && !isSelected ? 0.72 : 1,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold">
+                      G{day.dayNumber} · {day.sessionCode}
+                    </span>
+                    {isDone ? (
+                      <CheckCircle2
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: 'var(--lca-verde-active)' }}
+                      />
+                    ) : dayLocked ? (
+                      <Lock
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                      />
+                    ) : isProgress ? (
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: 'var(--md-primary)' }}
+                      />
+                    ) : null}
+                  </div>
+                  <span className="text-xs opacity-80 tabular-nums mt-1">
+                    {dayLocked ? 'Bloccato' : `${dayStats.completedSets}/${dayStats.totalSets} serie`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
 
       {/* Anteprima Esercizi della Seduta Selezionata (sempre consultabile in lettura) */}
-      <section className="md-card p-4 space-y-3" aria-label="Anteprima esercizi seduta">
+      <section className="md-card p-4 space-y-3 lg:col-span-7" aria-label="Anteprima esercizi seduta">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">
             Esercizi · Sett. {activeWeek.weekNumber} G{activeDay.dayNumber} ({activeDay.sessionCode})

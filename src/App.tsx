@@ -852,9 +852,84 @@ export function App() {
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className="min-h-screen flex flex-col md:pl-20 lg:pl-60"
       style={{ backgroundColor: 'var(--md-bg)', color: 'var(--md-on-surface)' }}
     >
+      {/* Material 3 Navigation Rail / Sidebar (Tablet & Desktop >= md) */}
+      <aside
+        aria-label="Navigazione desktop"
+        className="hidden md:flex fixed inset-y-0 left-0 z-30 w-20 lg:w-60 flex-col border-r py-4 px-2.5 lg:px-4"
+        style={{
+          backgroundColor: 'var(--md-surface)',
+          borderColor: 'var(--md-outline-variant)',
+        }}
+      >
+        <div className="flex items-center justify-center lg:justify-start gap-3 px-1 pb-6">
+          <div
+            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--md-primary)',
+              color: 'var(--md-on-primary)',
+            }}
+          >
+            <Dumbbell className="w-5 h-5" />
+          </div>
+          <div className="hidden lg:block min-w-0">
+            <p className="text-sm font-bold leading-tight truncate">Workout Tracker</p>
+            <p className="text-[11px] truncate" style={{ color: 'var(--md-on-surface-variant)' }}>
+              {db.athlete.name} · {db.activeCycle.title.replace('Mesociclo ', 'M')}
+            </p>
+          </div>
+        </div>
+
+        <nav className="flex-1 flex flex-col gap-1.5" aria-label="Menu principale desktop">
+          {navItems.map(({ tab, label, icon: Icon, dot }) => {
+            const active = activeTab === tab;
+            return (
+              <button
+                key={tab}
+                id={`rail-nav-${tab}`}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                aria-current={active ? 'page' : undefined}
+                title={label}
+                className="md-pill-btn w-full min-h-[48px] px-2 lg:px-4 py-2 flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1 lg:gap-3 cursor-pointer"
+                style={{
+                  backgroundColor: active ? 'var(--md-secondary-container)' : 'transparent',
+                  color: active
+                    ? 'var(--md-on-secondary-container)'
+                    : 'var(--md-on-surface-variant)',
+                }}
+              >
+                <span className="relative flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                  {dot && (
+                    <span
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full"
+                      style={{ backgroundColor: 'var(--lca-verde-active)' }}
+                    />
+                  )}
+                </span>
+                <span className="text-[11px] lg:text-sm font-semibold">{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div
+          className="hidden lg:block pt-4 border-t text-[11px] px-2 leading-relaxed"
+          style={{
+            borderColor: 'var(--md-outline-variant)',
+            color: 'var(--md-on-surface-variant)',
+          }}
+        >
+          <p className="font-semibold" style={{ color: 'var(--md-on-surface)' }}>
+            {db.activeCycle.title}
+          </p>
+          <p>Scala {db.athlete.effortScale} · {db.activeCycle.frequencyPerWeek} sedute/sett.</p>
+        </div>
+      </aside>
+
       {/* Top App Bar (Material 3) */}
       <header
         className="sticky top-0 z-20 pt-safe border-b backdrop-blur-md"
@@ -863,10 +938,10 @@ export function App() {
           borderColor: 'var(--md-outline-variant)',
         }}
       >
-        <div className="mx-auto max-w-xl px-4 h-16 flex items-center justify-between gap-2">
+        <div className="mx-auto max-w-6xl px-4 md:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+              className="md:hidden w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
               style={{
                 backgroundColor: 'var(--md-primary)',
                 color: 'var(--md-on-primary)',
@@ -875,23 +950,23 @@ export function App() {
               <Dumbbell className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight truncate">
+              <p className="text-sm md:text-base font-bold leading-tight truncate">
                 {TAB_TITLES[activeTab]}
               </p>
-              <p className="text-[11px] truncate" style={{ color: 'var(--md-on-surface-variant)' }}>
+              <p className="text-[11px] md:text-xs truncate" style={{ color: 'var(--md-on-surface-variant)' }}>
                 {db.athlete.name} · {db.activeCycle.title.replace('Mesociclo ', 'M')}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
             <button
               id="btn-sync-status"
               type="button"
               onClick={handleSyncChipClick}
               title={syncChip.title}
               aria-label={syncChip.title}
-              className="md-pill-btn h-9 px-2.5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="md-pill-btn h-9 px-2.5 md:px-3.5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               style={{
                 backgroundColor: syncChip.bg,
                 color: syncChip.text,
@@ -907,13 +982,14 @@ export function App() {
               onClick={() => setBodyMetricsOpen(true)}
               title="Profilo, Peso & Misure Corporee"
               aria-label="Apri Profilo, Peso e Misure Corporee"
-              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
+              className="w-9 h-9 md:w-auto md:px-3 rounded-full flex items-center justify-center gap-1.5 cursor-pointer"
               style={{
                 backgroundColor: 'var(--md-surface-low)',
                 color: 'var(--md-on-surface)',
               }}
             >
               <Scale className="w-[18px] h-[18px]" />
+              <span className="hidden md:inline text-xs font-semibold">Misure</span>
             </button>
 
             <button
@@ -922,13 +998,14 @@ export function App() {
               onClick={() => setSettingsOpen(true)}
               title="Impostazioni & Sync Drive"
               aria-label="Apri impostazioni e sync Google Drive"
-              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
+              className="w-9 h-9 md:w-auto md:px-3 rounded-full flex items-center justify-center gap-1.5 cursor-pointer"
               style={{
                 backgroundColor: 'var(--md-surface-low)',
                 color: 'var(--md-on-surface)',
               }}
             >
               <Settings className="w-[18px] h-[18px]" />
+              <span className="hidden md:inline text-xs font-semibold">Impostazioni</span>
             </button>
           </div>
         </div>
@@ -936,8 +1013,8 @@ export function App() {
 
       {/* Main Scrollable Content */}
       <main
-        className={`flex-1 mx-auto w-full max-w-xl px-4 pt-4 ${
-          timer ? 'pb-40' : 'pb-24'
+        className={`flex-1 mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8 pt-4 md:pt-6 ${
+          timer ? 'pb-40 md:pb-28' : 'pb-24 md:pb-10'
         }`}
       >
         {activeTab === 'home' && (
@@ -987,7 +1064,7 @@ export function App() {
       {/* Snackbar Toast */}
       {toastMsg && (
         <div
-          className="fixed left-4 right-4 z-40 pointer-events-none flex justify-center"
+          className="fixed left-4 right-4 md:left-20 lg:left-60 z-40 pointer-events-none flex justify-center"
           style={{
             bottom: timer
               ? 'calc(9.5rem + env(safe-area-inset-bottom))'
@@ -1033,10 +1110,10 @@ export function App() {
         onSkip={handleSkipTimer}
       />
 
-      {/* Material 3 Bottom Navigation Bar (4 Tabs) */}
+      {/* Material 3 Bottom Navigation Bar (Mobile < md) */}
       <nav
         aria-label="Navigazione principale"
-        className="fixed bottom-0 left-0 right-0 z-30 border-t pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t pb-safe"
         style={{
           backgroundColor: 'var(--md-surface)',
           borderColor: 'var(--md-outline-variant)',

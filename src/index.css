@@ -161,6 +161,12 @@ input[type="number"] {
   bottom: calc(4.75rem + env(safe-area-inset-bottom));
 }
 
+@media (min-width: 768px) {
+  .bottom-nav-offset {
+    bottom: 1.25rem;
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

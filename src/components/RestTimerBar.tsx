@@ -104,7 +104,7 @@ export function RestTimerBar({
 
   return (
     <div
-      className="fixed left-0 right-0 z-30 px-3 bottom-nav-offset pointer-events-none"
+      className="fixed left-0 right-0 md:left-20 lg:left-60 z-30 px-3 md:px-6 bottom-nav-offset pointer-events-none"
       role="status"
       aria-live="polite"
     >

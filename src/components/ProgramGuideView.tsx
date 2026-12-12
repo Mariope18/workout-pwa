@@ -141,7 +141,7 @@ export function ProgramGuideView({ db, sequentialLock }: ProgramGuideViewProps) 
 
       {/* 3 Sotto-schede Material 3 */}
       <div
-        className="grid grid-cols-3 gap-1 p-1 rounded-full border"
+        className="grid grid-cols-3 gap-1 p-1 rounded-full border md:max-w-md"
         style={{
           backgroundColor: 'var(--md-surface-low)',
           borderColor: 'var(--md-outline-variant)',
@@ -177,7 +177,10 @@ export function ProgramGuideView({ db, sequentialLock }: ProgramGuideViewProps) 
 
       {/* TAB 1: Piano Completo (Settimana per Settimana) */}
       {subTab === 'plan' && (
-        <div className="space-y-3" aria-label="Piano completo settimana per settimana">
+        <div
+          className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"
+          aria-label="Piano completo settimana per settimana"
+        >
           {activeCycle.weeks.map((week) => {
             const isExpanded = Boolean(expandedWeeks[week.weekNumber]);
             const doneDays = week.days.filter((d) => d.status === 'completed').length;
@@ -448,10 +451,11 @@ export function ProgramGuideView({ db, sequentialLock }: ProgramGuideViewProps) 
           </div>
 
           {activeTemplate && (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               <p className="text-xs font-medium" style={{ color: 'var(--md-on-surface-variant)' }}>
                 {activeTemplate.title}
               </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {activeTemplate.exercises.map((ex) => (
                 <div
                   key={ex.id}
@@ -502,6 +506,7 @@ export function ProgramGuideView({ db, sequentialLock }: ProgramGuideViewProps) 
                   </p>
                 </div>
               ))}
+              </div>
             </div>
           )}
         </section>
@@ -509,7 +514,7 @@ export function ProgramGuideView({ db, sequentialLock }: ProgramGuideViewProps) 
 
       {/* TAB 3: Regole LCA, Legende, Attrezzatura & Riscaldamento */}
       {subTab === 'rules' && (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           <section className="md-card p-4 space-y-3" aria-label="Fasi e attrezzatura">
             <h2 className="text-sm font-bold">Fasi del Mesociclo & Attrezzatura</h2>
             <div className="space-y-2">
