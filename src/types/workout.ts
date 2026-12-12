@@ -153,6 +153,7 @@ export interface SyncConfig {
   secretToken: string;
   lastSyncedAt: string | null;
   lastRemoteUpdatedAt: string | null;
+  lastSyncedFingerprint: string | null;
   dirty: boolean;
   dirtyDayKeys: string[];
   lastSyncError: string | null;

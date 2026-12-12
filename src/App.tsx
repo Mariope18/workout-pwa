@@ -29,6 +29,7 @@ import { shareOrDownloadWorkoutDb } from './lib/share';
 import { primeAudioContext } from './lib/sound';
 import {
   applyThemeToDocument,
+  computeDbContentFingerprint,
   loadSyncConfig,
   loadTimerState,
   loadUiPrefs,
@@ -112,15 +113,30 @@ export function App() {
     return () => mq.removeEventListener('change', onChange);
   }, [prefs.theme]);
 
-  // Reconcile with IndexedDB on mount
+  // Reconcile with IndexedDB on mount and bootstrap baseline fingerprint if clean
   useEffect(() => {
     let active = true;
     loadWorkoutDbFromIdb().then((idbData) => {
-      if (!active || !idbData) return;
-      const localTs = Date.parse(dbRef.current.updatedAt || '');
-      const idbTs = Date.parse(idbData.updatedAt || '');
-      if (Number.isFinite(idbTs) && (!Number.isFinite(localTs) || idbTs > localTs)) {
-        setDb(idbData);
+      if (!active) return;
+      let resolvedDb = dbRef.current;
+      if (idbData) {
+        const localTs = Date.parse(dbRef.current.updatedAt || '');
+        const idbTs = Date.parse(idbData.updatedAt || '');
+        if (Number.isFinite(idbTs) && (!Number.isFinite(localTs) || idbTs > localTs)) {
+          resolvedDb = idbData;
+          dbRef.current = idbData;
+          setDb(idbData);
+        }
+      }
+      const cfg = syncConfigRef.current;
+      if (!cfg.dirty && !cfg.lastSyncedFingerprint) {
+        const nextCfg: SyncConfig = {
+          ...cfg,
+          lastSyncedFingerprint: computeDbContentFingerprint(resolvedDb),
+        };
+        syncConfigRef.current = nextCfg;
+        saveSyncConfig(nextCfg);
+        setSyncConfig(nextCfg);
       }
     });
     return () => {
@@ -139,16 +155,19 @@ export function App() {
       if (cancelled) return;
       setIsSyncing(false);
       if (res.ok && res.db) {
+        dbRef.current = res.db;
         await saveWorkoutDb(res.db);
         setDb(res.db);
         const nextCfg: SyncConfig = {
           ...syncConfigRef.current,
           lastSyncedAt: new Date().toISOString(),
           lastRemoteUpdatedAt: res.updatedAt ?? res.db.updatedAt,
+          lastSyncedFingerprint: computeDbContentFingerprint(res.db),
           dirty: false,
           dirtyDayKeys: [],
           lastSyncError: null,
         };
+        syncConfigRef.current = nextCfg;
         saveSyncConfig(nextCfg);
         setSyncConfig(nextCfg);
       } else if (res.error) {
@@ -156,6 +175,7 @@ export function App() {
           ...syncConfigRef.current,
           lastSyncError: res.error,
         };
+        syncConfigRef.current = errCfg;
         saveSyncConfig(errCfg);
         setSyncConfig(errCfg);
       }
@@ -168,24 +188,39 @@ export function App() {
 
   const persistDbChange = useCallback(
     (updater: (prev: WorkoutDatabase) => WorkoutDatabase, dirtyDayKey?: string) => {
-      setDb((prev) => {
-        const updated = updater(prev);
+      const prevDb = dbRef.current;
+      const prevCfg = syncConfigRef.current;
+      const baselineFingerprint =
+        prevCfg.lastSyncedFingerprint ??
+        (!prevCfg.dirty ? computeDbContentFingerprint(prevDb) : null);
+
+      const updated = updater(prevDb);
+      const nextFingerprint = computeDbContentFingerprint(updated);
+      const isDirty =
+        baselineFingerprint === null ? true : nextFingerprint !== baselineFingerprint;
+
+      if (isDirty) {
         updated.updatedAt = new Date().toISOString();
         updated.updatedBy = 'athlete';
-        void saveWorkoutDb(updated);
-        return updated;
-      });
-      setSyncConfig((prevCfg) => {
-        const keys = new Set(prevCfg.dirtyDayKeys);
-        if (dirtyDayKey) keys.add(dirtyDayKey);
-        const nextCfg: SyncConfig = {
-          ...prevCfg,
-          dirty: true,
-          dirtyDayKeys: Array.from(keys),
-        };
-        saveSyncConfig(nextCfg);
-        return nextCfg;
-      });
+      } else if (prevCfg.lastRemoteUpdatedAt) {
+        updated.updatedAt = prevCfg.lastRemoteUpdatedAt;
+      }
+
+      dbRef.current = updated;
+      setDb(updated);
+      void saveWorkoutDb(updated);
+
+      const keys = new Set(isDirty ? prevCfg.dirtyDayKeys : []);
+      if (isDirty && dirtyDayKey) keys.add(dirtyDayKey);
+      const nextCfg: SyncConfig = {
+        ...prevCfg,
+        lastSyncedFingerprint: baselineFingerprint,
+        dirty: isDirty,
+        dirtyDayKeys: Array.from(keys),
+      };
+      syncConfigRef.current = nextCfg;
+      saveSyncConfig(nextCfg);
+      setSyncConfig(nextCfg);
     },
     []
   );
@@ -432,16 +467,19 @@ export function App() {
       setIsSyncing(false);
 
       if (res.ok && res.db) {
+        dbRef.current = res.db;
         await saveWorkoutDb(res.db);
         setDb(res.db);
         const nextCfg: SyncConfig = {
           ...syncConfigRef.current,
           lastSyncedAt: new Date().toISOString(),
           lastRemoteUpdatedAt: res.updatedAt ?? res.db.updatedAt,
+          lastSyncedFingerprint: computeDbContentFingerprint(res.db),
           dirty: false,
           dirtyDayKeys: [],
           lastSyncError: null,
         };
+        syncConfigRef.current = nextCfg;
         saveSyncConfig(nextCfg);
         setSyncConfig(nextCfg);
         setConflictState(null);
@@ -456,6 +494,7 @@ export function App() {
           ...syncConfigRef.current,
           lastSyncError: res.message || 'Errore sincronizzazione',
         };
+        syncConfigRef.current = errCfg;
         saveSyncConfig(errCfg);
         setSyncConfig(errCfg);
         showToast(res.message || 'Salvato in locale (Drive non raggiungibile)', 'warn');
@@ -466,8 +505,14 @@ export function App() {
 
   const handleAddMeasurement = useCallback(
     async (entry: Omit<BodyMeasurementEntry, 'id'>) => {
+      const prevDb = dbRef.current;
+      const prevCfg = syncConfigRef.current;
+      const baselineFingerprint =
+        prevCfg.lastSyncedFingerprint ??
+        (!prevCfg.dirty ? computeDbContentFingerprint(prevDb) : null);
+
       const id = `bm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const next = structuredClone(dbRef.current);
+      const next = structuredClone(prevDb);
       next.updatedAt = new Date().toISOString();
       next.updatedBy = 'athlete';
       next.bodyMeasurements = [...(next.bodyMeasurements ?? []), { id, ...entry }].sort((a, b) =>
@@ -483,12 +528,15 @@ export function App() {
         }
       }
 
+      dbRef.current = next;
       setDb(next);
       await saveWorkoutDb(next);
       const nextCfg: SyncConfig = {
-        ...syncConfigRef.current,
+        ...prevCfg,
+        lastSyncedFingerprint: baselineFingerprint,
         dirty: true,
       };
+      syncConfigRef.current = nextCfg;
       saveSyncConfig(nextCfg);
       setSyncConfig(nextCfg);
 
@@ -503,21 +551,39 @@ export function App() {
 
   const handleDeleteMeasurement = useCallback(
     async (id: string) => {
-      const next = structuredClone(dbRef.current);
-      next.updatedAt = new Date().toISOString();
-      next.updatedBy = 'athlete';
-      next.bodyMeasurements = (next.bodyMeasurements ?? []).filter((m) => m.id !== id);
+      const prevDb = dbRef.current;
+      const prevCfg = syncConfigRef.current;
+      const baselineFingerprint =
+        prevCfg.lastSyncedFingerprint ??
+        (!prevCfg.dirty ? computeDbContentFingerprint(prevDb) : null);
 
+      const next = structuredClone(prevDb);
+      next.bodyMeasurements = (next.bodyMeasurements ?? []).filter((m) => m.id !== id);
+      const isDirty =
+        baselineFingerprint === null
+          ? true
+          : computeDbContentFingerprint(next) !== baselineFingerprint;
+      if (isDirty) {
+        next.updatedAt = new Date().toISOString();
+        next.updatedBy = 'athlete';
+      } else if (prevCfg.lastRemoteUpdatedAt) {
+        next.updatedAt = prevCfg.lastRemoteUpdatedAt;
+      }
+
+      dbRef.current = next;
       setDb(next);
       await saveWorkoutDb(next);
       const nextCfg: SyncConfig = {
-        ...syncConfigRef.current,
-        dirty: true,
+        ...prevCfg,
+        lastSyncedFingerprint: baselineFingerprint,
+        dirty: isDirty,
+        dirtyDayKeys: isDirty ? prevCfg.dirtyDayKeys : [],
       };
+      syncConfigRef.current = nextCfg;
       saveSyncConfig(nextCfg);
       setSyncConfig(nextCfg);
 
-      if (isSyncConfigured(nextCfg) && navigator.onLine) {
+      if (isDirty && isSyncConfigured(nextCfg) && navigator.onLine) {
         await executePush(next, false, 'Misurazione rimossa e sincronizzata su Drive.');
       } else {
         showToast('Misurazione rimossa.', 'info');
@@ -528,9 +594,13 @@ export function App() {
 
   const handleCancelSession = useCallback(
     async (weekNumber: number, dayNumber: number) => {
-      const next = structuredClone(dbRef.current);
-      next.updatedAt = new Date().toISOString();
-      next.updatedBy = 'athlete';
+      const prevDb = dbRef.current;
+      const prevCfg = syncConfigRef.current;
+      const baselineFingerprint =
+        prevCfg.lastSyncedFingerprint ??
+        (!prevCfg.dirty ? computeDbContentFingerprint(prevDb) : null);
+
+      const next = structuredClone(prevDb);
       const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
       const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
       if (d) {
@@ -552,7 +622,19 @@ export function App() {
         }));
       }
 
+      const isDirty =
+        baselineFingerprint === null
+          ? isSyncConfigured(prevCfg)
+          : computeDbContentFingerprint(next) !== baselineFingerprint;
+      if (isDirty) {
+        next.updatedAt = new Date().toISOString();
+        next.updatedBy = 'athlete';
+      } else if (prevCfg.lastRemoteUpdatedAt) {
+        next.updatedAt = prevCfg.lastRemoteUpdatedAt;
+      }
+
       handleSkipTimer();
+      dbRef.current = next;
       setDb(next);
       await saveWorkoutDb(next);
 
@@ -561,17 +643,19 @@ export function App() {
       setActiveWorkoutSession(nextPtr);
       setActiveTab('home');
 
-      const keys = new Set(syncConfigRef.current.dirtyDayKeys);
-      keys.add(makeDayKey(weekNumber, dayNumber));
+      const keys = new Set(isDirty ? prevCfg.dirtyDayKeys : []);
+      if (isDirty) keys.add(makeDayKey(weekNumber, dayNumber));
       const nextCfg: SyncConfig = {
-        ...syncConfigRef.current,
-        dirty: isSyncConfigured(syncConfigRef.current),
+        ...prevCfg,
+        lastSyncedFingerprint: baselineFingerprint,
+        dirty: isDirty,
         dirtyDayKeys: Array.from(keys),
       };
+      syncConfigRef.current = nextCfg;
       saveSyncConfig(nextCfg);
       setSyncConfig(nextCfg);
 
-      if (isSyncConfigured(nextCfg) && navigator.onLine) {
+      if (isDirty && isSyncConfigured(nextCfg) && navigator.onLine) {
         await executePush(next, false, 'Seduta annullata e riportata a In programma.');
       } else {
         showToast('Seduta annullata e riportata a In programma.', 'info');
@@ -592,22 +676,28 @@ export function App() {
       setIsSyncing(false);
 
       if (res.ok && res.db) {
+        const remoteFingerprint = computeDbContentFingerprint(res.db);
         const finalDb = cfg.dirty
           ? mergeRemoteAndLocal(res.db, dbRef.current, cfg.dirtyDayKeys)
           : res.db;
+        const isStillDirty = cfg.dirty && computeDbContentFingerprint(finalDb) !== remoteFingerprint;
+        dbRef.current = finalDb;
         await saveWorkoutDb(finalDb);
         setDb(finalDb);
         const nextCfg: SyncConfig = {
           ...cfg,
           lastSyncedAt: new Date().toISOString(),
           lastRemoteUpdatedAt: res.updatedAt ?? res.db.updatedAt,
-          dirty: cfg.dirty,
+          lastSyncedFingerprint: remoteFingerprint,
+          dirty: isStillDirty,
+          dirtyDayKeys: isStillDirty ? cfg.dirtyDayKeys : [],
           lastSyncError: null,
         };
+        syncConfigRef.current = nextCfg;
         saveSyncConfig(nextCfg);
         setSyncConfig(nextCfg);
         showToast(
-          cfg.dirty
+          isStillDirty
             ? 'Scheda aggiornata da Drive (dati locali preservati)'
             : 'Dati scaricati da Google Drive!',
           'ok'
@@ -617,6 +707,7 @@ export function App() {
           ...cfg,
           lastSyncError: res.error || 'Errore download da Drive',
         };
+        syncConfigRef.current = errCfg;
         saveSyncConfig(errCfg);
         setSyncConfig(errCfg);
         showToast(res.error || 'Errore connessione Drive', 'err');
@@ -627,37 +718,40 @@ export function App() {
 
   const handleSaveAndSyncSession = useCallback(
     async (weekNumber: number, dayNumber: number) => {
-      let updatedSnapshot: WorkoutDatabase | null = null;
-      setDb((prev) => {
-        const next = structuredClone(prev);
-        next.updatedAt = new Date().toISOString();
-        next.updatedBy = 'athlete';
-        const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
-        const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
-        if (d) {
-          d.status = 'completed';
-          if (!d.date) d.date = getLocalIsoDate();
-        }
-        updatedSnapshot = next;
-        void saveWorkoutDb(next);
-        return next;
-      });
+      const prevDb = dbRef.current;
+      const prevCfg = syncConfigRef.current;
+      const baselineFingerprint =
+        prevCfg.lastSyncedFingerprint ??
+        (!prevCfg.dirty ? computeDbContentFingerprint(prevDb) : null);
 
-      const keys = new Set(syncConfigRef.current.dirtyDayKeys);
+      const next = structuredClone(prevDb);
+      next.updatedAt = new Date().toISOString();
+      next.updatedBy = 'athlete';
+      const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+      const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
+      if (d) {
+        d.status = 'completed';
+        if (!d.date) d.date = getLocalIsoDate();
+      }
+      dbRef.current = next;
+      setDb(next);
+      await saveWorkoutDb(next);
+
+      const keys = new Set(prevCfg.dirtyDayKeys);
       keys.add(makeDayKey(weekNumber, dayNumber));
       const nextCfg: SyncConfig = {
-        ...syncConfigRef.current,
+        ...prevCfg,
+        lastSyncedFingerprint: baselineFingerprint,
         dirty: true,
         dirtyDayKeys: Array.from(keys),
       };
+      syncConfigRef.current = nextCfg;
       saveSyncConfig(nextCfg);
       setSyncConfig(nextCfg);
 
-      if (updatedSnapshot) {
-        const nextPtr = findNextSession(updatedSnapshot);
-        setHomePreviewSession(nextPtr);
-        await executePush(updatedSnapshot, false);
-      }
+      const nextPtr = findNextSession(next);
+      setHomePreviewSession(nextPtr);
+      await executePush(next, false);
     },
     [executePush]
   );
@@ -684,12 +778,21 @@ export function App() {
   };
 
   const handleSaveSyncConfig = (url: string, token: string, testAfterSave: boolean) => {
+    const trimmedUrl = url.trim();
+    const trimmedToken = token.trim();
+    const endpointChanged =
+      trimmedUrl !== syncConfigRef.current.scriptUrl ||
+      trimmedToken !== syncConfigRef.current.secretToken;
     const nextCfg: SyncConfig = {
       ...syncConfigRef.current,
-      scriptUrl: url.trim(),
-      secretToken: token.trim(),
+      scriptUrl: trimmedUrl,
+      secretToken: trimmedToken,
+      lastSyncedFingerprint: endpointChanged
+        ? null
+        : syncConfigRef.current.lastSyncedFingerprint,
       lastSyncError: null,
     };
+    syncConfigRef.current = nextCfg;
     saveSyncConfig(nextCfg);
     setSyncConfig(nextCfg);
     if (testAfterSave) {
@@ -731,16 +834,30 @@ export function App() {
         showToast('File JSON non compatibile con schemaVersion 1.', 'err');
         return;
       }
+      const prevCfg = syncConfigRef.current;
+      const baselineFingerprint =
+        prevCfg.lastSyncedFingerprint ??
+        (!prevCfg.dirty ? computeDbContentFingerprint(dbRef.current) : null);
+      const isDirty =
+        baselineFingerprint === null
+          ? true
+          : computeDbContentFingerprint(parsed) !== baselineFingerprint;
+
+      dbRef.current = parsed;
       await saveWorkoutDb(parsed);
       setDb(parsed);
       const nextPtr = findNextSession(parsed);
       setHomePreviewSession(nextPtr);
       setActiveWorkoutSession(nextPtr);
-      setSyncConfig((prev) => {
-        const next = { ...prev, dirty: true };
-        saveSyncConfig(next);
-        return next;
-      });
+      const nextCfg: SyncConfig = {
+        ...prevCfg,
+        lastSyncedFingerprint: baselineFingerprint,
+        dirty: isDirty,
+        dirtyDayKeys: isDirty ? prevCfg.dirtyDayKeys : [],
+      };
+      syncConfigRef.current = nextCfg;
+      saveSyncConfig(nextCfg);
+      setSyncConfig(nextCfg);
       showToast('Database importato con successo!', 'ok');
     } catch {
       showToast('Impossibile leggere il file JSON selezionato.', 'err');
@@ -748,24 +865,38 @@ export function App() {
   };
 
   const handleResetTestLogs = () => {
-    const cleaned = resetTestLogs(db);
+    const prevDb = dbRef.current;
+    const prevCfg = syncConfigRef.current;
+    const baselineFingerprint =
+      prevCfg.lastSyncedFingerprint ??
+      (!prevCfg.dirty ? computeDbContentFingerprint(prevDb) : null);
+
+    const cleaned = resetTestLogs(prevDb);
+    const isDirty =
+      baselineFingerprint === null
+        ? isSyncConfigured(prevCfg)
+        : computeDbContentFingerprint(cleaned) !== baselineFingerprint;
+
+    dbRef.current = cleaned;
     void saveWorkoutDb(cleaned);
     setDb(cleaned);
     const nextPtr = findNextSession(cleaned);
     setHomePreviewSession(nextPtr);
     setActiveWorkoutSession(nextPtr);
     handleSkipTimer();
-    setSyncConfig((prev) => {
-      const next: SyncConfig = {
-        ...prev,
-        dirty: isSyncConfigured(prev),
-        dirtyDayKeys: cleaned.activeCycle.weeks.flatMap((w) =>
-          w.days.map((d) => makeDayKey(w.weekNumber, d.dayNumber))
-        ),
-      };
-      saveSyncConfig(next);
-      return next;
-    });
+    const nextCfg: SyncConfig = {
+      ...prevCfg,
+      lastSyncedFingerprint: baselineFingerprint,
+      dirty: isDirty,
+      dirtyDayKeys: isDirty
+        ? cleaned.activeCycle.weeks.flatMap((w) =>
+            w.days.map((d) => makeDayKey(w.weekNumber, d.dayNumber))
+          )
+        : [],
+    };
+    syncConfigRef.current = nextCfg;
+    saveSyncConfig(nextCfg);
+    setSyncConfig(nextCfg);
     setSettingsOpen(false);
     showToast('Dati di test azzerati · Scheda PT pronta!', 'ok');
   };
@@ -1207,6 +1338,7 @@ export function App() {
             db,
             syncConfig.dirtyDayKeys
           );
+          dbRef.current = merged;
           void saveWorkoutDb(merged);
           setDb(merged);
           void executePush(merged, true);
@@ -1214,16 +1346,19 @@ export function App() {
         onAcceptRemote={() => {
           if (!conflictState?.remoteDb) return;
           const remote = conflictState.remoteDb;
+          dbRef.current = remote;
           void saveWorkoutDb(remote);
           setDb(remote);
           const nextCfg: SyncConfig = {
             ...syncConfig,
             lastSyncedAt: new Date().toISOString(),
             lastRemoteUpdatedAt: conflictState.remoteUpdatedAt ?? remote.updatedAt,
+            lastSyncedFingerprint: computeDbContentFingerprint(remote),
             dirty: false,
             dirtyDayKeys: [],
             lastSyncError: null,
           };
+          syncConfigRef.current = nextCfg;
           saveSyncConfig(nextCfg);
           setSyncConfig(nextCfg);
           setConflictState(null);

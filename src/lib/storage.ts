@@ -28,10 +28,50 @@ export const DEFAULT_SYNC_CONFIG: SyncConfig = {
   secretToken: '',
   lastSyncedAt: null,
   lastRemoteUpdatedAt: null,
+  lastSyncedFingerprint: null,
   dirty: false,
   dirtyDayKeys: [],
   lastSyncError: null,
 };
+
+function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(stableSerialize).join(',')}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableSerialize(obj[k])}`).join(',')}}`;
+}
+
+/**
+ * Fingerprint deterministico del contenuto reale del DB (esclusi updatedAt/updatedBy).
+ * Permette di sapere se lo stato locale coincide esattamente con l'ultima versione sincronizzata.
+ */
+export function computeDbContentFingerprint(db: WorkoutDatabase): string {
+  const canonical = stableSerialize({
+    schemaVersion: db.schemaVersion,
+    athlete: db.athlete,
+    activeCycle: db.activeCycle,
+    archivedCycles: db.archivedCycles ?? [],
+    bodyMeasurements: db.bodyMeasurements ?? [],
+  });
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < canonical.length; i += 1) {
+    const c = canonical.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + ((i & 0xff) + 1);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${canonical.length}:${(h1 >>> 0).toString(16).padStart(8, '0')}:${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
 
 export function getDefaultWorkoutDb(): WorkoutDatabase {
   return structuredClone(defaultWorkoutDbRaw as unknown as WorkoutDatabase);
@@ -174,6 +214,8 @@ export function loadSyncConfig(): SyncConfig {
       secretToken: typeof parsed.secretToken === 'string' ? parsed.secretToken : '',
       lastSyncedAt: typeof parsed.lastSyncedAt === 'string' ? parsed.lastSyncedAt : null,
       lastRemoteUpdatedAt: typeof parsed.lastRemoteUpdatedAt === 'string' ? parsed.lastRemoteUpdatedAt : null,
+      lastSyncedFingerprint:
+        typeof parsed.lastSyncedFingerprint === 'string' ? parsed.lastSyncedFingerprint : null,
       dirty: Boolean(parsed.dirty),
       dirtyDayKeys: Array.isArray(parsed.dirtyDayKeys) ? parsed.dirtyDayKeys : [],
       lastSyncError: typeof parsed.lastSyncError === 'string' ? parsed.lastSyncError : null,
