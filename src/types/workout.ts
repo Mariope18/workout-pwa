@@ -135,7 +135,7 @@ export interface WorkoutDatabase {
   updatedBy: string;
   athlete: AthleteProfile;
   activeCycle: ActiveCycle;
-  archivedCycles: unknown[];
+  archivedCycles: ActiveCycle[];
   bodyMeasurements?: BodyMeasurementEntry[];
 }
 

@@ -141,10 +141,100 @@ export async function pushToDrive(
   }
 }
 
+function mergeCycleData(
+  remoteCycle: WorkoutDatabase['activeCycle'],
+  localCycle: WorkoutDatabase['activeCycle'],
+  dirtySet: Set<string>
+): WorkoutDatabase['activeCycle'] {
+  const localWeeksMap = new Map(localCycle.weeks.map((w) => [w.weekNumber, w]));
+
+  return {
+    ...remoteCycle,
+    weeks: remoteCycle.weeks.map((remoteWeek) => {
+      const localWeek = localWeeksMap.get(remoteWeek.weekNumber);
+      if (!localWeek) return remoteWeek;
+
+      const localDaysMap = new Map(localWeek.days.map((d) => [d.dayNumber, d]));
+      let weekTouchedLocally = false;
+
+      const mergedDays = remoteWeek.days.map((remoteDay) => {
+        const localDay = localDaysMap.get(remoteDay.dayNumber);
+        if (!localDay) return remoteDay;
+
+        const dayKey = makeDayKey(remoteWeek.weekNumber, remoteDay.dayNumber);
+        const shouldOverlay =
+          dirtySet.has(dayKey) || (hasDayLoggedData(localDay) && !hasDayLoggedData(remoteDay));
+
+        if (!shouldOverlay) return remoteDay;
+
+        weekTouchedLocally = true;
+        const localExById = new Map(localDay.exercises.map((e) => [e.id, e]));
+
+        const mergedExercises = remoteDay.exercises.map((remoteEx, idx) => {
+          const localEx = localExById.get(remoteEx.id) ?? localDay.exercises[idx];
+          if (!localEx) return remoteEx;
+
+          const localSetByNumber = new Map(localEx.sets.map((s) => [s.setNumber, s]));
+          return {
+            ...remoteEx,
+            note: localEx.note,
+            sets: remoteEx.sets.map((remoteSet) => {
+              const localSet = localSetByNumber.get(remoteSet.setNumber);
+              if (!localSet) return remoteSet;
+              return {
+                ...remoteSet,
+                kg: localSet.kg,
+                reps: localSet.reps,
+                rir: localSet.rir,
+                completed: localSet.completed,
+              };
+            }),
+          };
+        });
+
+        return {
+          ...remoteDay,
+          date: localDay.date,
+          status: localDay.status,
+          warmupCompleted: localDay.warmupCompleted,
+          lcaStatus: localDay.lcaStatus,
+          sessionNote: localDay.sessionNote,
+          exercises: mergedExercises,
+        };
+      });
+
+      const anyDirtyInWeek =
+        weekTouchedLocally ||
+        localWeek.days.some((d) => dirtySet.has(makeDayKey(localWeek.weekNumber, d.dayNumber)));
+
+      return {
+        ...remoteWeek,
+        bodyweightKg:
+          anyDirtyInWeek && localWeek.bodyweightKg !== null
+            ? localWeek.bodyweightKg
+            : remoteWeek.bodyweightKg,
+        lcaStatus: anyDirtyInWeek ? localWeek.lcaStatus : remoteWeek.lcaStatus,
+        weeklyNotes: {
+          ...remoteWeek.weeklyNotes,
+          recovery:
+            anyDirtyInWeek && localWeek.weeklyNotes.recovery
+              ? localWeek.weeklyNotes.recovery
+              : remoteWeek.weeklyNotes.recovery,
+          kneeAndAnkle:
+            anyDirtyInWeek && localWeek.weeklyNotes.kneeAndAnkle
+              ? localWeek.weeklyNotes.kneeAndAnkle
+              : remoteWeek.weeklyNotes.kneeAndAnkle,
+        },
+        days: mergedDays,
+      };
+    }),
+  };
+}
+
 /**
  * Unisce in modo intelligente:
- * - Struttura PT da remoteDb (nuove settimane es. Settimana 3, target aggiornati, cues, ptNextWeek)
- * - Dati reali registrati dall'atleta (serie, note, Semaforo LCA, peso corporeo, warmup, stato seduta)
+ * - Struttura PT da remoteDb (nuove settimane es. Settimana 3, nuovo mesociclo, target, cues, ptNextWeek)
+ * - Dati reali registrati dall'atleta (abbinati per cycle.id così un vecchio ciclo non sovrascrive mai un nuovo mesociclo)
  */
 export function mergeRemoteAndLocal(
   remoteDb: WorkoutDatabase,
@@ -156,83 +246,17 @@ export function mergeRemoteAndLocal(
   merged.updatedBy = 'athlete';
 
   const dirtySet = new Set(dirtyDayKeys);
-  const localWeeksMap = new Map(localDb.activeCycle.weeks.map((w) => [w.weekNumber, w]));
 
-  merged.activeCycle.weeks = merged.activeCycle.weeks.map((remoteWeek) => {
-    const localWeek = localWeeksMap.get(remoteWeek.weekNumber);
-    if (!localWeek) return remoteWeek;
-
-    const localDaysMap = new Map(localWeek.days.map((d) => [d.dayNumber, d]));
-    let weekTouchedLocally = false;
-
-    const mergedDays = remoteWeek.days.map((remoteDay) => {
-      const localDay = localDaysMap.get(remoteDay.dayNumber);
-      if (!localDay) return remoteDay;
-
-      const dayKey = makeDayKey(remoteWeek.weekNumber, remoteDay.dayNumber);
-      const shouldOverlay =
-        dirtySet.has(dayKey) || (hasDayLoggedData(localDay) && !hasDayLoggedData(remoteDay));
-
-      if (!shouldOverlay) return remoteDay;
-
-      weekTouchedLocally = true;
-      const localExById = new Map(localDay.exercises.map((e) => [e.id, e]));
-
-      const mergedExercises = remoteDay.exercises.map((remoteEx, idx) => {
-        const localEx = localExById.get(remoteEx.id) ?? localDay.exercises[idx];
-        if (!localEx) return remoteEx;
-
-        const localSetByNumber = new Map(localEx.sets.map((s) => [s.setNumber, s]));
-        return {
-          ...remoteEx,
-          note: localEx.note,
-          sets: remoteEx.sets.map((remoteSet) => {
-            const localSet = localSetByNumber.get(remoteSet.setNumber);
-            if (!localSet) return remoteSet;
-            return {
-              ...remoteSet,
-              kg: localSet.kg,
-              reps: localSet.reps,
-              rir: localSet.rir,
-              completed: localSet.completed,
-            };
-          }),
-        };
-      });
-
-      return {
-        ...remoteDay,
-        date: localDay.date,
-        status: localDay.status,
-        warmupCompleted: localDay.warmupCompleted,
-        lcaStatus: localDay.lcaStatus,
-        sessionNote: localDay.sessionNote,
-        exercises: mergedExercises,
-      };
-    });
-
-    const anyDirtyInWeek =
-      weekTouchedLocally ||
-      localWeek.days.some((d) => dirtySet.has(makeDayKey(localWeek.weekNumber, d.dayNumber)));
-
-    return {
-      ...remoteWeek,
-      bodyweightKg: anyDirtyInWeek && localWeek.bodyweightKg !== null ? localWeek.bodyweightKg : remoteWeek.bodyweightKg,
-      lcaStatus: anyDirtyInWeek ? localWeek.lcaStatus : remoteWeek.lcaStatus,
-      weeklyNotes: {
-        ...remoteWeek.weeklyNotes,
-        recovery:
-          anyDirtyInWeek && localWeek.weeklyNotes.recovery
-            ? localWeek.weeklyNotes.recovery
-            : remoteWeek.weeklyNotes.recovery,
-        kneeAndAnkle:
-          anyDirtyInWeek && localWeek.weeklyNotes.kneeAndAnkle
-            ? localWeek.weeklyNotes.kneeAndAnkle
-            : remoteWeek.weeklyNotes.kneeAndAnkle,
-      },
-      days: mergedDays,
-    };
-  });
+  if (merged.activeCycle.id === localDb.activeCycle.id) {
+    merged.activeCycle = mergeCycleData(merged.activeCycle, localDb.activeCycle, dirtySet);
+  } else if (Array.isArray(merged.archivedCycles)) {
+    // Se il PT ha archiviato il ciclo che l'atleta stava usando in locale, applica le modifiche locali all'archivio corrispondente
+    merged.archivedCycles = merged.archivedCycles.map((archived) =>
+      archived && archived.id === localDb.activeCycle.id
+        ? mergeCycleData(archived, localDb.activeCycle, dirtySet)
+        : archived
+    );
+  }
 
   if (remoteDb.bodyMeasurements || localDb.bodyMeasurements) {
     const byId = new Map<string, NonNullable<WorkoutDatabase['bodyMeasurements']>[number]>();
