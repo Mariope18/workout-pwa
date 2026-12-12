@@ -71,14 +71,18 @@ export function HomeView({
         ? 'Rivedi o Modifica Seduta'
         : 'Inizia Allenamento';
 
+  const focusSubtitle = activeDay.title.includes('·')
+    ? activeDay.title.split('·').slice(1).join('·').trim()
+    : activeDay.title;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <h1 className="sr-only">Home · Prossima Seduta</h1>
 
-      {/* Hero Card · Prossima Seduta / Anteprima */}
+      {/* Hero Card compatta · Prossima Seduta / Anteprima */}
       <section
         aria-label={lockInfo.locked ? 'Anteprima seduta bloccata' : 'Prossima seduta in programma'}
-        className="rounded-3xl p-5 border transition-colors"
+        className="rounded-2xl p-4 border transition-colors"
         style={{
           backgroundColor: lockInfo.locked
             ? 'var(--md-surface-container)'
@@ -90,26 +94,26 @@ export function HomeView({
           boxShadow: 'var(--md-shadow)',
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex items-center justify-between gap-2 mb-2">
           <span
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold truncate"
             style={{
               backgroundColor: 'var(--md-surface)',
               color: 'var(--md-on-surface)',
             }}
           >
             {lockInfo.locked ? (
-              <Lock className="w-3.5 h-3.5" style={{ color: 'var(--md-on-surface-variant)' }} />
+              <Lock className="w-3 h-3 shrink-0" style={{ color: 'var(--md-on-surface-variant)' }} />
             ) : (
-              <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--md-primary)' }} />
+              <Sparkles className="w-3 h-3 shrink-0" style={{ color: 'var(--md-primary)' }} />
             )}
-            <span>
-              Settimana {activeWeek.weekNumber} · {activeWeek.phase} ({activeWeek.pattern})
+            <span className="truncate">
+              Sett. {activeWeek.weekNumber} · G{activeDay.dayNumber} · Seduta {activeDay.sessionCode}
             </span>
           </span>
           {lockInfo.locked ? (
             <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold shrink-0"
               style={{
                 backgroundColor: 'var(--md-surface)',
                 color: 'var(--md-on-surface-variant)',
@@ -119,56 +123,27 @@ export function HomeView({
               <span>Solo lettura</span>
             </span>
           ) : (
-            <LcaBadge status={activeDay.lcaStatus} />
+            <LcaBadge status={activeDay.lcaStatus} compact />
           )}
         </div>
 
-        <div className="space-y-1 mb-4">
-          <p className="text-xs font-semibold uppercase tracking-wider opacity-80">
-            Giorno {activeDay.dayNumber} · Seduta {activeDay.sessionCode}
-          </p>
-          <h2 className="text-xl font-bold leading-snug">{activeDay.title}</h2>
-        </div>
+        <h2 className="text-base font-bold leading-snug mb-1.5">{focusSubtitle}</h2>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-medium mb-4">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1"
-            style={{
-              backgroundColor: lockInfo.locked
-                ? 'var(--md-surface)'
-                : 'rgba(255,255,255,0.55)',
-              color: lockInfo.locked ? 'var(--md-on-surface)' : '#041E49',
-            }}
-          >
-            <Clock className="w-3.5 h-3.5" />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium opacity-90 mb-3">
+          <span className="inline-flex items-center gap-1">
+            <Clock className="w-3.5 h-3.5 opacity-80" />
             <span>{activeCycle.sessionDurationMin} min</span>
           </span>
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1"
-            style={{
-              backgroundColor: lockInfo.locked
-                ? 'var(--md-surface)'
-                : 'rgba(255,255,255,0.55)',
-              color: lockInfo.locked ? 'var(--md-on-surface)' : '#041E49',
-            }}
-          >
-            <CalendarDays className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1">
+            <CalendarDays className="w-3.5 h-3.5 opacity-80" />
             <span>
               {activeDay.date
                 ? formatDisplayDateIt(activeDay.date)
                 : getDayStatusLabel(activeDay.status)}
             </span>
           </span>
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 tabular-nums"
-            style={{
-              backgroundColor: lockInfo.locked
-                ? 'var(--md-surface)'
-                : 'rgba(255,255,255,0.55)',
-              color: lockInfo.locked ? 'var(--md-on-surface)' : '#041E49',
-            }}
-          >
-            <Activity className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            <Activity className="w-3.5 h-3.5 opacity-80" />
             <span>
               {stats.completedSets}/{stats.totalSets} serie
             </span>
@@ -176,8 +151,8 @@ export function HomeView({
         </div>
 
         {stats.completedSets > 0 && (
-          <div className="mb-4">
-            <div className="h-2 w-full rounded-full overflow-hidden bg-white/45">
+          <div className="mb-3">
+            <div className="h-1.5 w-full rounded-full overflow-hidden bg-white/40">
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
@@ -190,22 +165,22 @@ export function HomeView({
         )}
 
         {lockInfo.locked ? (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {lockInfo.blockingSession && (
-              <p className="text-xs font-medium" style={{ color: 'var(--md-on-surface-variant)' }}>
+              <p className="text-[11px] font-medium leading-snug" style={{ color: 'var(--md-on-surface-variant)' }}>
                 Completa prima{' '}
                 <strong>
-                  Sett. {lockInfo.blockingSession.weekNumber} · Giorno{' '}
+                  Sett. {lockInfo.blockingSession.weekNumber} · G
                   {lockInfo.blockingSession.dayNumber} ({lockInfo.blockingSession.sessionCode})
                 </strong>
-                . Qui sotto puoi comunque consultare tutti gli esercizi.
+                . Sotto puoi consultare gli esercizi.
               </p>
             )}
             <button
               id="btn-unlock-workout"
               type="button"
               onClick={() => setUnlockModalOpen(true)}
-              className="md-pill-btn w-full min-h-[50px] px-5 py-3 font-semibold text-sm border flex items-center justify-center gap-2 cursor-pointer"
+              className="md-pill-btn w-full min-h-[44px] px-4 py-2 font-semibold text-sm border flex items-center justify-center gap-2 cursor-pointer"
               style={{
                 backgroundColor: 'var(--md-surface)',
                 borderColor: 'var(--md-outline-variant)',
@@ -226,13 +201,13 @@ export function HomeView({
                 dayNumber: activeDay.dayNumber,
               })
             }
-            className="md-pill-btn w-full min-h-[52px] px-5 py-3.5 font-semibold text-base flex items-center justify-center gap-2.5 cursor-pointer shadow-sm"
+            className="md-pill-btn w-full min-h-[44px] px-4 py-2.5 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm"
             style={{
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
             }}
           >
-            <Play className="w-5 h-5 fill-current" />
+            <Play className="w-4 h-4 fill-current" />
             <span>{ctaLabel}</span>
           </button>
         )}
@@ -242,7 +217,7 @@ export function HomeView({
             id="btn-jump-current-session"
             type="button"
             onClick={() => onSelectSession(currentPtr)}
-            className="mt-3 w-full py-1.5 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="mt-2 w-full py-1 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             style={{
               color: lockInfo.locked ? 'var(--md-primary)' : 'var(--md-on-primary-container)',
             }}
