@@ -40,38 +40,38 @@ html[data-theme="light"] {
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --md-bg: #0E1116;
-  --md-surface: #161A22;
-  --md-surface-low: #1B2028;
-  --md-surface-container: #222832;
-  --md-surface-high: #2C3340;
-  --md-on-surface: #E3E3E3;
-  --md-on-surface-variant: #C4C7C5;
-  --md-outline: #8E918F;
-  --md-outline-variant: #444746;
-  --md-primary: #A8C7FA;
-  --md-on-primary: #062E6F;
-  --md-primary-container: #0842A0;
-  --md-on-primary-container: #D3E3FD;
-  --md-secondary-container: #004A77;
-  --md-on-secondary-container: #C2E7FF;
-  --md-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
-  --md-shadow-elevated: 0 10px 28px rgba(0, 0, 0, 0.55), 0 3px 8px rgba(0, 0, 0, 0.35);
+  --md-bg: #13171F;
+  --md-surface: #1E2430;
+  --md-surface-low: #272F3E;
+  --md-surface-container: #2E3748;
+  --md-surface-high: #384357;
+  --md-on-surface: #EEF1F6;
+  --md-on-surface-variant: #B4BECE;
+  --md-outline: #7C879B;
+  --md-outline-variant: #343D4E;
+  --md-primary: #9DC1FB;
+  --md-on-primary: #07295E;
+  --md-primary-container: #1A3C72;
+  --md-on-primary-container: #E3EEFF;
+  --md-secondary-container: #1B4965;
+  --md-on-secondary-container: #D0ECFF;
+  --md-shadow: 0 2px 6px rgba(5, 8, 15, 0.28), 0 1px 2px rgba(5, 8, 15, 0.22);
+  --md-shadow-elevated: 0 12px 30px rgba(5, 8, 15, 0.48), 0 3px 8px rgba(5, 8, 15, 0.30);
 
   /* Dark-adapted Semantic Semaforo LCA */
-  --lca-verde-bg: #112A1C;
-  --lca-verde-text: #81C995;
-  --lca-verde-border: #255738;
+  --lca-verde-bg: #163325;
+  --lca-verde-text: #8BE0A4;
+  --lca-verde-border: #2A6345;
   --lca-verde-active: #34A853;
 
-  --lca-giallo-bg: #2D220B;
-  --lca-giallo-text: #FDD663;
-  --lca-giallo-border: #614912;
+  --lca-giallo-bg: #362A12;
+  --lca-giallo-text: #FFE082;
+  --lca-giallo-border: #6E5520;
   --lca-giallo-active: #F9AB00;
 
-  --lca-rosso-bg: #321617;
-  --lca-rosso-text: #F28B82;
-  --lca-rosso-border: #6D292B;
+  --lca-rosso-bg: #3A1C1E;
+  --lca-rosso-text: #F69B94;
+  --lca-rosso-border: #7A3437;
   --lca-rosso-active: #EA4335;
 }
 

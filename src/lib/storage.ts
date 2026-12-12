@@ -200,7 +200,7 @@ export function applyThemeToDocument(mode: ThemeMode): void {
   document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
   const meta = document.getElementById('meta-theme-color');
   if (meta) {
-    meta.setAttribute('content', isDark ? '#111318' : '#0B57D0');
+    meta.setAttribute('content', isDark ? '#13171F' : '#0B57D0');
   }
 }
 
