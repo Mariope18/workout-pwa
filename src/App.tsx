@@ -875,7 +875,7 @@ export function App() {
             <Dumbbell className="w-5 h-5" />
           </div>
           <div className="hidden lg:block min-w-0">
-            <p className="text-sm font-bold leading-tight truncate">Workout Tracker</p>
+            <p className="text-sm font-bold leading-tight truncate">Workout</p>
             <p className="text-[11px] truncate" style={{ color: 'var(--md-on-surface-variant)' }}>
               {db.athlete.name} · {db.activeCycle.title.replace('Mesociclo ', 'M')}
             </p>

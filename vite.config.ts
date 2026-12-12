@@ -18,7 +18,7 @@ export default defineConfig({
         'pwa-maskable-512x512.png',
       ],
       manifest: {
-        name: 'Personal Training Tracker',
+        name: 'Workout',
         short_name: 'Workout',
         description: 'Allenamenti Home & Palestra · Material Design 3',
         theme_color: '#0B57D0',
