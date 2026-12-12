@@ -1,4 +1,5 @@
 import { Check, Info, Star } from 'lucide-react';
+import { useRef } from 'react';
 import {
   calculateEstimated1Rm,
   formatDecimalIt,
@@ -27,12 +28,40 @@ export function ExerciseCard({
   const completedCount = exercise.sets.filter((s) => s.completed).length;
   const allCompleted = completedCount === exercise.sets.length;
 
+  const autoFilledSetsRef = useRef<Set<number>>(new Set());
+  const manuallyEditedSetsRef = useRef<Set<number>>(new Set());
+
+  const markManualEdit = (setNumber: number) => {
+    autoFilledSetsRef.current.delete(setNumber);
+    manuallyEditedSetsRef.current.add(setNumber);
+  };
+
   const handleToggleComplete = (set: SetLog, index: number) => {
     const nextCompleted = !set.completed;
     if (!nextCompleted) {
-      onUpdateSet(set.setNumber, { completed: false });
+      const wasAutoFilled = autoFilledSetsRef.current.has(set.setNumber);
+      const matchesDefaultTarget =
+        !manuallyEditedSetsRef.current.has(set.setNumber) &&
+        (isBodyweight ? set.kg === null : set.kg === target.suggestedKg) &&
+        set.reps === target.reps &&
+        set.rir === target.rirTarget;
+
+      autoFilledSetsRef.current.delete(set.setNumber);
+      if (wasAutoFilled || matchesDefaultTarget) {
+        onUpdateSet(set.setNumber, {
+          kg: null,
+          reps: null,
+          rir: null,
+          completed: false,
+        });
+      } else {
+        onUpdateSet(set.setNumber, { completed: false });
+      }
       return;
     }
+
+    const wasCompletelyEmpty =
+      (isBodyweight || set.kg === null) && set.reps === null && set.rir === null;
 
     // One-thumb autofill: se alcuni campi sono vuoti alla spunta, eredita dalla serie precedente o dal target PT
     const prevSet = index > 0 ? exercise.sets[index - 1] : undefined;
@@ -56,6 +85,11 @@ export function ExerciseCard({
         : prevSet?.rir !== null && prevSet?.rir !== undefined
           ? prevSet.rir
           : target.rirTarget;
+
+    if (wasCompletelyEmpty) {
+      autoFilledSetsRef.current.add(set.setNumber);
+      manuallyEditedSetsRef.current.delete(set.setNumber);
+    }
 
     onUpdateSet(
       set.setNumber,
@@ -248,6 +282,7 @@ export function ExerciseCard({
                   placeholder={target.suggestedKg !== null ? formatDecimalIt(target.suggestedKg) : '0'}
                   value={set.kg !== null ? formatDecimalIt(set.kg) : ''}
                   onChange={(e) => {
+                    markManualEdit(set.setNumber);
                     const val = e.target.value;
                     if (val.trim() === '') {
                       onUpdateSet(set.setNumber, { kg: null });
@@ -273,6 +308,7 @@ export function ExerciseCard({
                 placeholder={String(target.reps)}
                 value={set.reps !== null ? String(set.reps) : ''}
                 onChange={(e) => {
+                  markManualEdit(set.setNumber);
                   const val = e.target.value;
                   if (val.trim() === '') {
                     onUpdateSet(set.setNumber, { reps: null });
@@ -297,6 +333,7 @@ export function ExerciseCard({
                 placeholder={formatDecimalIt(target.rirTarget)}
                 value={set.rir !== null ? formatDecimalIt(set.rir) : ''}
                 onChange={(e) => {
+                  markManualEdit(set.setNumber);
                   const val = e.target.value;
                   if (val.trim() === '') {
                     onUpdateSet(set.setNumber, { rir: null });

@@ -21,6 +21,8 @@ import type { BodyMeasurementEntry, WorkoutDatabase } from '../types/workout';
 interface BodyMetricsSheetProps {
   open: boolean;
   db: WorkoutDatabase;
+  isSyncing: boolean;
+  isDriveConfigured: boolean;
   onClose: () => void;
   onAddMeasurement: (entry: Omit<BodyMeasurementEntry, 'id'>) => void;
   onDeleteMeasurement: (id: string) => void;
@@ -38,6 +40,8 @@ const TREND_OPTIONS: Array<{ key: TrendMetricKey; label: string; unit: string }>
 export function BodyMetricsSheet({
   open,
   db,
+  isSyncing,
+  isDriveConfigured,
   onClose,
   onAddMeasurement,
   onDeleteMeasurement,
@@ -492,15 +496,22 @@ export function BodyMetricsSheet({
           <button
             id="btn-save-measurement"
             type="button"
+            disabled={isSyncing}
             onClick={handleSave}
-            className="md-pill-btn w-full min-h-[46px] px-4 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            className="md-pill-btn w-full min-h-[46px] px-4 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             style={{
               backgroundColor: 'var(--md-primary)',
               color: 'var(--md-on-primary)',
             }}
           >
             <Plus className="w-4 h-4" />
-            <span>Salva Misurazione</span>
+            <span>
+              {isSyncing
+                ? 'Sincronizzazione...'
+                : isDriveConfigured
+                  ? 'Salva & Sincronizza'
+                  : 'Salva Misurazione'}
+            </span>
           </button>
         </section>
 

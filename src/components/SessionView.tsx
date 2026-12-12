@@ -5,6 +5,7 @@ import {
   CloudUpload,
   Flame,
   NotebookPen,
+  RotateCcw,
   Share2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -55,6 +56,7 @@ interface SessionViewProps {
     patch: { recovery?: string; kneeAndAnkle?: string }
   ) => void;
   onSaveAndSync: (weekNumber: number, dayNumber: number) => void;
+  onCancelSession: (weekNumber: number, dayNumber: number) => void;
   onShareJson: () => void;
 }
 
@@ -70,6 +72,7 @@ export function SessionView({
   onUpdateSessionMeta,
   onUpdateWeeklyNotes,
   onSaveAndSync,
+  onCancelSession,
   onShareJson,
 }: SessionViewProps) {
   const { activeCycle } = db;
@@ -83,11 +86,13 @@ export function SessionView({
   const [warmupOpen, setWarmupOpen] = useState<boolean>(() => !(activeDay?.warmupCompleted ?? false));
   const [headerLcaOpen, setHeaderLcaOpen] = useState<boolean>(false);
   const [weeklyNotesOpen, setWeeklyNotesOpen] = useState<boolean>(false);
+  const [confirmCancelArmed, setConfirmCancelArmed] = useState<boolean>(false);
   const [techniqueExercise, setTechniqueExercise] = useState<ExerciseEntry | null>(null);
 
   useEffect(() => {
     setWarmupOpen(!(activeDay?.warmupCompleted ?? false));
     setHeaderLcaOpen(false);
+    setConfirmCancelArmed(false);
   }, [selectedSession.weekNumber, selectedSession.dayNumber]);
 
   if (!activeWeek || !activeDay) return null;
@@ -514,20 +519,84 @@ export function SessionView({
             </span>
           </button>
 
-          <button
-            id="btn-session-share-json"
-            type="button"
-            onClick={onShareJson}
-            className="md-pill-btn w-full min-h-[46px] px-4 py-2.5 text-sm font-semibold border flex items-center justify-center gap-2 cursor-pointer"
-            style={{
-              backgroundColor: 'var(--md-secondary-container)',
-              borderColor: 'transparent',
-              color: 'var(--md-on-secondary-container)',
-            }}
-          >
-            <Share2 className="w-4 h-4" />
-            <span>Condividi file allenamento dal telefono</span>
-          </button>
+          {!isDriveConfigured && (
+            <button
+              id="btn-session-share-json"
+              type="button"
+              onClick={onShareJson}
+              className="md-pill-btn w-full min-h-[46px] px-4 py-2.5 text-sm font-semibold border flex items-center justify-center gap-2 cursor-pointer"
+              style={{
+                backgroundColor: 'var(--md-secondary-container)',
+                borderColor: 'transparent',
+                color: 'var(--md-on-secondary-container)',
+              }}
+            >
+              <Share2 className="w-4 h-4" />
+              <span>Condividi file allenamento dal telefono</span>
+            </button>
+          )}
+
+          {activeDay.status === 'in_progress' &&
+            (!confirmCancelArmed ? (
+              <button
+                id="btn-cancel-session-arm"
+                type="button"
+                onClick={() => setConfirmCancelArmed(true)}
+                className="md-pill-btn w-full min-h-[42px] px-4 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer"
+                style={{
+                  backgroundColor: 'transparent',
+                  borderColor: 'var(--lca-rosso-border)',
+                  color: 'var(--lca-rosso-text)',
+                }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Annulla seduta in corso</span>
+              </button>
+            ) : (
+              <div
+                className="rounded-2xl p-3.5 border space-y-2.5"
+                style={{
+                  backgroundColor: 'var(--lca-rosso-bg)',
+                  borderColor: 'var(--lca-rosso-border)',
+                  color: 'var(--lca-rosso-text)',
+                }}
+              >
+                <p className="text-xs font-semibold leading-relaxed">
+                  Vuoi annullare questa seduta e riportarla a «In programma»? Tutte le serie e le
+                  note inserite in questa giornata verranno svuotate.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    id="btn-cancel-session-abort"
+                    type="button"
+                    onClick={() => setConfirmCancelArmed(false)}
+                    className="md-pill-btn h-10 px-3 text-xs font-semibold border cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--md-surface)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                  >
+                    Continua seduta
+                  </button>
+                  <button
+                    id="btn-cancel-session-confirm"
+                    type="button"
+                    onClick={() => {
+                      setConfirmCancelArmed(false);
+                      onCancelSession(activeWeek.weekNumber, activeDay.dayNumber);
+                    }}
+                    className="md-pill-btn h-10 px-3 text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--lca-rosso-active)',
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    Conferma annulla
+                  </button>
+                </div>
+              </div>
+            ))}
         </div>
       </section>
 

@@ -262,42 +262,17 @@ export function App() {
     [persistDbChange]
   );
 
-  const handleAddMeasurement = useCallback(
-    (entry: Omit<BodyMeasurementEntry, 'id'>) => {
-      const id = `bm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      persistDbChange((prev) => {
-        const next = structuredClone(prev);
-        const list = [...(next.bodyMeasurements ?? []), { id, ...entry }].sort((a, b) =>
-          b.date.localeCompare(a.date)
-        );
-        next.bodyMeasurements = list;
-
-        // Mantieni allineato anche il peso della settimana corrente nel JSON per il PT
-        if (entry.bodyweightKg !== null) {
-          const cur = findNextSession(next);
-          const wk = next.activeCycle.weeks.find((w) => w.weekNumber === cur.weekNumber);
-          if (wk) {
-            wk.bodyweightKg = entry.bodyweightKg;
-          }
-        }
-        return next;
-      });
-      showToast('Misurazione salvata!', 'ok');
-    },
-    [persistDbChange, showToast]
-  );
-
-  const handleDeleteMeasurement = useCallback(
-    (id: string) => {
-      persistDbChange((prev) => {
-        const next = structuredClone(prev);
-        next.bodyMeasurements = (next.bodyMeasurements ?? []).filter((m) => m.id !== id);
-        return next;
-      });
-      showToast('Misurazione rimossa.', 'info');
-    },
-    [persistDbChange, showToast]
-  );
+  const isDayEmptyOfUserLogs = (
+    d: WorkoutDatabase['activeCycle']['weeks'][number]['days'][number]
+  ): boolean => {
+    if (d.warmupCompleted) return false;
+    if (d.sessionNote.trim() !== '') return false;
+    return d.exercises.every(
+      (ex) =>
+        ex.note.trim() === '' &&
+        ex.sets.every((s) => !s.completed && s.kg === null && s.reps === null && s.rir === null)
+    );
+  };
 
   const handleToggleWarmup = useCallback(
     (weekNumber: number, dayNumber: number, completed: boolean) => {
@@ -307,8 +282,13 @@ export function App() {
         const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
         if (d) {
           d.warmupCompleted = completed;
-          if (completed && d.status === 'planned') d.status = 'in_progress';
-          if (completed && !d.date) d.date = getLocalIsoDate();
+          if (completed) {
+            if (d.status === 'planned') d.status = 'in_progress';
+            if (!d.date) d.date = getLocalIsoDate();
+          } else if (d.status === 'in_progress' && isDayEmptyOfUserLogs(d)) {
+            d.status = 'planned';
+            d.date = null;
+          }
         }
         return next;
       }, makeDayKey(weekNumber, dayNumber));
@@ -328,7 +308,12 @@ export function App() {
       if (patch.completed && triggeredRestSec) {
         primeAudioContext();
       }
-      let triggeredExName = '';
+
+      const currentEx = dbRef.current.activeCycle.weeks
+        .find((wk) => wk.weekNumber === weekNumber)
+        ?.days.find((dy) => dy.dayNumber === dayNumber)
+        ?.exercises.find((e) => e.id === exerciseId);
+      const exName = currentEx?.name ?? 'Recupero';
 
       persistDbChange((prev) => {
         const next = structuredClone(prev);
@@ -338,15 +323,33 @@ export function App() {
         const set = ex?.sets.find((s) => s.setNumber === setNumber);
         if (d && ex && set) {
           Object.assign(set, patch);
-          if (d.status === 'planned') d.status = 'in_progress';
-          if (!d.date) d.date = getLocalIsoDate();
-          triggeredExName = ex.name;
+          const hasAnyValue =
+            set.completed || set.kg !== null || set.reps !== null || set.rir !== null;
+          if (hasAnyValue) {
+            if (d.status === 'planned') d.status = 'in_progress';
+            if (!d.date) d.date = getLocalIsoDate();
+          } else if (d.status === 'in_progress' && isDayEmptyOfUserLogs(d)) {
+            d.status = 'planned';
+            d.date = null;
+          }
         }
         return next;
       }, makeDayKey(weekNumber, dayNumber));
 
       if (patch.completed && triggeredRestSec) {
-        startRestTimer(triggeredRestSec, triggeredExName || 'Recupero', setNumber);
+        startRestTimer(triggeredRestSec, exName, setNumber);
+      } else if (patch.completed === false) {
+        setTimer((prevTimer) => {
+          if (
+            prevTimer &&
+            prevTimer.exerciseName === exName &&
+            prevTimer.setNumber === setNumber
+          ) {
+            saveTimerState(null);
+            return null;
+          }
+          return prevTimer;
+        });
       }
     },
     [persistDbChange, startRestTimer]
@@ -359,7 +362,13 @@ export function App() {
         const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
         const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
         const ex = d?.exercises.find((e) => e.id === exerciseId);
-        if (ex) ex.note = note;
+        if (d && ex) {
+          ex.note = note;
+          if (d.status === 'in_progress' && isDayEmptyOfUserLogs(d)) {
+            d.status = 'planned';
+            d.date = null;
+          }
+        }
         return next;
       }, makeDayKey(weekNumber, dayNumber));
     },
@@ -379,6 +388,10 @@ export function App() {
         if (d) {
           if (patch.date !== undefined) d.date = patch.date;
           if (patch.sessionNote !== undefined) d.sessionNote = patch.sessionNote;
+          if (d.status === 'in_progress' && isDayEmptyOfUserLogs(d)) {
+            d.status = 'planned';
+            d.date = null;
+          }
         }
         return next;
       }, makeDayKey(weekNumber, dayNumber));
@@ -403,10 +416,14 @@ export function App() {
 
   // Sync operations
   const executePush = useCallback(
-    async (targetDb: WorkoutDatabase, force = false) => {
+    async (
+      targetDb: WorkoutDatabase,
+      force = false,
+      successMessage = 'Sincronizzato con Google Drive!'
+    ) => {
       const cfg = syncConfigRef.current;
       if (!isSyncConfigured(cfg)) {
-        showToast('Seduta salvata in locale. Configura Drive nelle Impostazioni.', 'info');
+        showToast('Salvato in locale. Configura Drive nelle Impostazioni.', 'info');
         return;
       }
 
@@ -428,7 +445,7 @@ export function App() {
         saveSyncConfig(nextCfg);
         setSyncConfig(nextCfg);
         setConflictState(null);
-        showToast('Sincronizzato con Google Drive!', 'ok');
+        showToast(successMessage, 'ok');
       } else if (res.error === 'CONFLICT') {
         setConflictState({
           remoteUpdatedAt: res.remoteUpdatedAt ?? null,
@@ -445,6 +462,122 @@ export function App() {
       }
     },
     [showToast]
+  );
+
+  const handleAddMeasurement = useCallback(
+    async (entry: Omit<BodyMeasurementEntry, 'id'>) => {
+      const id = `bm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const next = structuredClone(dbRef.current);
+      next.updatedAt = new Date().toISOString();
+      next.updatedBy = 'athlete';
+      next.bodyMeasurements = [...(next.bodyMeasurements ?? []), { id, ...entry }].sort((a, b) =>
+        b.date.localeCompare(a.date)
+      );
+
+      // Mantieni allineato anche il peso della settimana corrente nel JSON per il PT
+      if (entry.bodyweightKg !== null) {
+        const cur = findNextSession(next);
+        const wk = next.activeCycle.weeks.find((w) => w.weekNumber === cur.weekNumber);
+        if (wk) {
+          wk.bodyweightKg = entry.bodyweightKg;
+        }
+      }
+
+      setDb(next);
+      await saveWorkoutDb(next);
+      const nextCfg: SyncConfig = {
+        ...syncConfigRef.current,
+        dirty: true,
+      };
+      saveSyncConfig(nextCfg);
+      setSyncConfig(nextCfg);
+
+      if (isSyncConfigured(nextCfg) && navigator.onLine) {
+        await executePush(next, false, 'Misurazione salvata e sincronizzata su Drive!');
+      } else {
+        showToast('Misurazione salvata sul telefono!', 'ok');
+      }
+    },
+    [executePush, showToast]
+  );
+
+  const handleDeleteMeasurement = useCallback(
+    async (id: string) => {
+      const next = structuredClone(dbRef.current);
+      next.updatedAt = new Date().toISOString();
+      next.updatedBy = 'athlete';
+      next.bodyMeasurements = (next.bodyMeasurements ?? []).filter((m) => m.id !== id);
+
+      setDb(next);
+      await saveWorkoutDb(next);
+      const nextCfg: SyncConfig = {
+        ...syncConfigRef.current,
+        dirty: true,
+      };
+      saveSyncConfig(nextCfg);
+      setSyncConfig(nextCfg);
+
+      if (isSyncConfigured(nextCfg) && navigator.onLine) {
+        await executePush(next, false, 'Misurazione rimossa e sincronizzata su Drive.');
+      } else {
+        showToast('Misurazione rimossa.', 'info');
+      }
+    },
+    [executePush, showToast]
+  );
+
+  const handleCancelSession = useCallback(
+    async (weekNumber: number, dayNumber: number) => {
+      const next = structuredClone(dbRef.current);
+      next.updatedAt = new Date().toISOString();
+      next.updatedBy = 'athlete';
+      const w = next.activeCycle.weeks.find((wk) => wk.weekNumber === weekNumber);
+      const d = w?.days.find((dy) => dy.dayNumber === dayNumber);
+      if (d) {
+        d.date = null;
+        d.status = 'planned';
+        d.warmupCompleted = false;
+        d.lcaStatus = 'Verde';
+        d.sessionNote = '';
+        d.exercises = d.exercises.map((ex) => ({
+          ...ex,
+          note: '',
+          sets: ex.sets.map((s) => ({
+            ...s,
+            kg: null,
+            reps: null,
+            rir: null,
+            completed: false,
+          })),
+        }));
+      }
+
+      handleSkipTimer();
+      setDb(next);
+      await saveWorkoutDb(next);
+
+      const nextPtr = findNextSession(next);
+      setHomePreviewSession(nextPtr);
+      setActiveWorkoutSession(nextPtr);
+      setActiveTab('home');
+
+      const keys = new Set(syncConfigRef.current.dirtyDayKeys);
+      keys.add(makeDayKey(weekNumber, dayNumber));
+      const nextCfg: SyncConfig = {
+        ...syncConfigRef.current,
+        dirty: isSyncConfigured(syncConfigRef.current),
+        dirtyDayKeys: Array.from(keys),
+      };
+      saveSyncConfig(nextCfg);
+      setSyncConfig(nextCfg);
+
+      if (isSyncConfigured(nextCfg) && navigator.onLine) {
+        await executePush(next, false, 'Seduta annullata e riportata a In programma.');
+      } else {
+        showToast('Seduta annullata e riportata a In programma.', 'info');
+      }
+    },
+    [executePush, handleSkipTimer, showToast]
   );
 
   const handleManualPull = useCallback(
@@ -830,6 +963,7 @@ export function App() {
             onUpdateSessionMeta={handleUpdateSessionMeta}
             onUpdateWeeklyNotes={handleUpdateWeeklyNotes}
             onSaveAndSync={handleSaveAndSyncSession}
+            onCancelSession={(w, d) => void handleCancelSession(w, d)}
             onShareJson={() => void handleShareJson()}
           />
         )}
@@ -959,9 +1093,11 @@ export function App() {
       <BodyMetricsSheet
         open={bodyMetricsOpen}
         db={db}
+        isSyncing={isSyncing}
+        isDriveConfigured={configured}
         onClose={() => setBodyMetricsOpen(false)}
-        onAddMeasurement={handleAddMeasurement}
-        onDeleteMeasurement={handleDeleteMeasurement}
+        onAddMeasurement={(entry) => void handleAddMeasurement(entry)}
+        onDeleteMeasurement={(id) => void handleDeleteMeasurement(id)}
       />
 
       {/* Settings & Drive Config Sheet */}

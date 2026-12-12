@@ -1,5 +1,7 @@
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Cloud,
   CloudDownload,
   CloudUpload,
@@ -12,6 +14,7 @@ import {
   Moon,
   RotateCcw,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Unlock,
@@ -63,12 +66,23 @@ export function SettingsSheet({
   onResetTestLogs,
   onShowToast,
 }: SettingsSheetProps) {
+  const isSavedConfigured = isSyncConfigured(syncConfig);
   const [urlInput, setUrlInput] = useState<string>(syncConfig.scriptUrl);
   const [tokenInput, setTokenInput] = useState<string>(syncConfig.secretToken);
   const [showToken, setShowToken] = useState<boolean>(false);
   const [confirmResetArmed, setConfirmResetArmed] = useState<boolean>(false);
   const [copiedScript, setCopiedScript] = useState<boolean>(false);
+  const [advancedOpen, setAdvancedOpen] = useState<boolean>(() => !isSavedConfigured);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setUrlInput(syncConfig.scriptUrl);
+      setTokenInput(syncConfig.secretToken);
+      setAdvancedOpen(!isSyncConfigured(syncConfig));
+      setConfirmResetArmed(false);
+    }
+  }, [open, syncConfig]);
 
   useEffect(() => {
     if (!copiedScript) return;
@@ -111,10 +125,10 @@ export function SettingsSheet({
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 id="settings-sheet-title" className="text-lg font-bold">
-              Impostazioni & Sync Drive
+              Impostazioni
             </h2>
             <p className="text-xs" style={{ color: 'var(--md-on-surface-variant)' }}>
-              Tema, feedback recupero e collegamento Google Drive
+              Tema, recupero, progressione e sync Google Drive
             </p>
           </div>
           <button
@@ -132,7 +146,7 @@ export function SettingsSheet({
           </button>
         </div>
 
-        {/* Tema */}
+        {/* 1. Tema */}
         <section className="space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--md-on-surface-variant)' }}>
             Tema Aspetto
@@ -165,7 +179,7 @@ export function SettingsSheet({
           </div>
         </section>
 
-        {/* Timer Feedback */}
+        {/* 2. Timer Recupero */}
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--md-on-surface-variant)' }}>
@@ -224,7 +238,7 @@ export function SettingsSheet({
           </div>
         </section>
 
-        {/* Blocco sequenziale sedute */}
+        {/* 3. Blocco sequenziale sedute */}
         <section className="space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--md-on-surface-variant)' }}>
             Progressione Sedute
@@ -257,7 +271,7 @@ export function SettingsSheet({
           </p>
         </section>
 
-        {/* Sync Google Drive (Apps Script) */}
+        {/* 4. Stato Google Drive (pulito) */}
         <section
           className="rounded-2xl p-4 border space-y-3"
           style={{
@@ -268,137 +282,24 @@ export function SettingsSheet({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Cloud className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
-              <h3 className="text-sm font-bold">Google Drive · Apps Script</h3>
-            </div>
-            <span className="text-[11px]" style={{ color: 'var(--md-on-surface-variant)' }}>
-              Ultimo sync: {formatTimestampIt(syncConfig.lastSyncedAt)}
-            </span>
-          </div>
-
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
-            URL e PIN restano salvati <strong>solo su questo dispositivo</strong> (mai su GitHub).
-          </p>
-
-          <div className="space-y-2.5">
-            <div>
-              <label htmlFor="input-sync-url" className="block text-xs font-semibold mb-1">
-                URL Web App Apps Script
-              </label>
-              <input
-                id="input-sync-url"
-                type="url"
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://script.google.com/macros/s/.../exec"
-                className="w-full h-11 rounded-xl px-3 text-base border outline-none"
+              <h3 className="text-sm font-bold">Google Drive</h3>
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
                 style={{
-                  backgroundColor: 'var(--md-surface)',
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <label htmlFor="input-sync-token" className="block text-xs font-semibold">
-                  Token / PIN segreto personale
-                </label>
-                <button
-                  id="btn-generate-pin"
-                  type="button"
-                  onClick={() => {
-                    const nextPin = generateRandomPin();
-                    setTokenInput(nextPin);
-                    setShowToken(true);
-                    onSaveSyncConfig(urlInput, nextPin, false);
-                    onShowToast('PIN generato e salvato su questo dispositivo.', 'ok');
-                  }}
-                  className="md-pill-btn px-2.5 py-1 text-[11px] font-semibold border inline-flex items-center gap-1 cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--md-surface)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-primary)',
-                  }}
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>Genera PIN</span>
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <input
-                  id="input-sync-token"
-                  type={showToken ? 'text' : 'password'}
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Inserisci o genera PIN"
-                  className="w-full h-11 rounded-xl px-3 text-base border outline-none"
-                  style={{
-                    backgroundColor: 'var(--md-surface)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
-                  }}
-                />
-                <button
-                  id="btn-toggle-token-visibility"
-                  type="button"
-                  onClick={() => setShowToken((v) => !v)}
-                  aria-label={showToken ? 'Nascondi PIN' : 'Mostra PIN'}
-                  className="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--md-surface)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface-variant)',
-                  }}
-                >
-                  {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 pt-0.5">
-              <button
-                id="btn-copy-apps-script"
-                type="button"
-                onClick={async () => {
-                  let activePin = tokenInput.trim();
-                  if (!activePin) {
-                    activePin = generateRandomPin();
-                    setTokenInput(activePin);
-                    setShowToken(true);
-                  }
-                  onSaveSyncConfig(urlInput, activePin, false);
-                  const code = buildAppsScriptCode(activePin);
-                  const copied = await copyTextToClipboard(code);
-                  if (copied) {
-                    setCopiedScript(true);
-                    onShowToast('Codice Apps Script copiato col tuo PIN!', 'ok');
-                  } else {
-                    onShowToast('Copia non riuscita dal browser: riprova.', 'warn');
-                  }
-                }}
-                className="md-pill-btn w-full min-h-[44px] px-3.5 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
-                style={{
-                  backgroundColor: copiedScript
+                  backgroundColor: isSavedConfigured
                     ? 'var(--lca-verde-bg)'
-                    : 'var(--md-secondary-container)',
-                  color: copiedScript
+                    : 'var(--md-surface-container)',
+                  color: isSavedConfigured
                     ? 'var(--lca-verde-text)'
-                    : 'var(--md-on-secondary-container)',
+                    : 'var(--md-on-surface-variant)',
                 }}
               >
-                {copiedScript ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>
-                  {copiedScript
-                    ? 'Codice copiato col tuo PIN!'
-                    : 'Copia codice Apps Script (già pronto col tuo PIN)'}
-                </span>
-              </button>
-              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
-                Quando sei al PC: apri questa pagina (o incolla lo script inviato), incollalo su{' '}
-                <strong>script.google.com</strong> e pubblica come App Web (<em>Chiunque</em>).
-              </p>
+                {isSavedConfigured ? 'Collegato' : 'Non collegato'}
+              </span>
             </div>
+            <span className="text-[11px]" style={{ color: 'var(--md-on-surface-variant)' }}>
+              {formatTimestampIt(syncConfig.lastSyncedAt)}
+            </span>
           </div>
 
           {syncConfig.lastSyncError && (
@@ -407,26 +308,12 @@ export function SettingsSheet({
             </p>
           )}
 
-          <div className="space-y-2 pt-1">
-            <button
-              id="btn-save-test-sync"
-              type="button"
-              disabled={isSyncing}
-              onClick={() => onSaveSyncConfig(urlInput, tokenInput, true)}
-              className="md-pill-btn w-full min-h-[44px] px-4 text-xs font-semibold cursor-pointer disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--md-primary)',
-                color: 'var(--md-on-primary)',
-              }}
-            >
-              {isSyncing ? 'Verifica in corso...' : 'Salva & Testa Collegamento Drive'}
-            </button>
-
+          {isSavedConfigured ? (
             <div className="grid grid-cols-2 gap-2">
               <button
                 id="btn-pull-now"
                 type="button"
-                disabled={!configured || isSyncing}
+                disabled={isSyncing}
                 onClick={onManualPull}
                 className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
                 style={{
@@ -441,7 +328,7 @@ export function SettingsSheet({
               <button
                 id="btn-push-now"
                 type="button"
-                disabled={!configured || isSyncing}
+                disabled={isSyncing}
                 onClick={onManualPush}
                 className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
                 style={{
@@ -454,129 +341,322 @@ export function SettingsSheet({
                 <span>Invia a Drive</span>
               </button>
             </div>
-          </div>
+          ) : (
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
+              Inserisci URL Apps Script e PIN nella sezione qui sotto per sincronizzare in
+              automatico con il tuo Google Drive.
+            </p>
+          )}
         </section>
 
-        {/* Gestione Dati & Prova Generale */}
-        <section className="space-y-2.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--md-on-surface-variant)' }}>
-            Backup & Prova Generale
-          </h3>
-
+        {/* 5. Impostazioni avanzate (collassabile: Config Drive + Backup JSON + Reset) */}
+        <section
+          className="rounded-2xl border overflow-hidden"
+          style={{ borderColor: 'var(--md-outline-variant)' }}
+        >
           <button
-            id="btn-share-json"
+            id="btn-toggle-advanced-settings"
             type="button"
-            onClick={onShareJson}
-            className="md-pill-btn w-full min-h-[46px] px-4 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            onClick={() => setAdvancedOpen((v) => !v)}
+            aria-expanded={advancedOpen}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs font-semibold cursor-pointer"
             style={{
-              backgroundColor: 'var(--md-secondary-container)',
-              color: 'var(--md-on-secondary-container)',
+              backgroundColor: 'var(--md-surface-low)',
+              color: 'var(--md-on-surface)',
             }}
           >
-            <Share2 className="w-4 h-4" />
-            <span>Condividi dal Telefono (Drive / Chat PT / File)</span>
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
+              <span>Impostazioni avanzate (Config Drive · Backup · Reset)</span>
+            </span>
+            {advancedOpen ? (
+              <ChevronUp className="w-4 h-4 shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 shrink-0" />
+            )}
           </button>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              id="btn-export-json"
-              type="button"
-              onClick={onExportJson}
-              className="md-pill-btn min-h-[44px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--md-surface-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-            >
-              <Download className="w-4 h-4" />
-              <span>Esporta JSON</span>
-            </button>
-
-            <button
-              id="btn-import-json"
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="md-pill-btn min-h-[44px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--md-surface-low)',
-                borderColor: 'var(--md-outline-variant)',
-                color: 'var(--md-on-surface)',
-              }}
-            >
-              <Upload className="w-4 h-4" />
-              <span>Importa JSON</span>
-            </button>
-            <input
-              ref={fileInputRef}
-              id="input-import-json"
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onImportJson(file);
-                e.target.value = '';
-              }}
-            />
-          </div>
-
-          {!confirmResetArmed ? (
-            <button
-              id="btn-reset-logs-arm"
-              type="button"
-              onClick={() => setConfirmResetArmed(true)}
-              className="md-pill-btn w-full min-h-[44px] px-4 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--lca-rosso-bg)',
-                borderColor: 'var(--lca-rosso-border)',
-                color: 'var(--lca-rosso-text)',
-              }}
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Azzera log di test (mantieni scheda PT)</span>
-            </button>
-          ) : (
+          {advancedOpen && (
             <div
-              className="rounded-2xl p-3 border space-y-2"
+              className="p-4 space-y-5 border-t"
               style={{
-                backgroundColor: 'var(--lca-rosso-bg)',
-                borderColor: 'var(--lca-rosso-border)',
-                color: 'var(--lca-rosso-text)',
+                backgroundColor: 'var(--md-surface)',
+                borderColor: 'var(--md-outline-variant)',
               }}
             >
-              <p className="text-xs font-semibold">
-                Confermi di azzerare tutte le serie registrate, date e note mantenendo intatta la scheda PT?
-              </p>
-              <div className="grid grid-cols-2 gap-2">
+              {/* Configurazione Apps Script */}
+              <div className="space-y-3">
+                <h4
+                  className="text-xs font-semibold uppercase tracking-wide"
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                >
+                  Configurazione Drive (Apps Script)
+                </h4>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
+                  URL e PIN restano salvati <strong>solo su questo dispositivo</strong> (mai su GitHub).
+                </p>
+
+                <div className="space-y-2.5">
+                  <div>
+                    <label htmlFor="input-sync-url" className="block text-xs font-semibold mb-1">
+                      URL Web App Apps Script
+                    </label>
+                    <input
+                      id="input-sync-url"
+                      type="url"
+                      value={urlInput}
+                      onChange={(e) => setUrlInput(e.target.value)}
+                      placeholder="https://script.google.com/macros/s/.../exec"
+                      className="w-full h-11 rounded-xl px-3 text-base border outline-none"
+                      style={{
+                        backgroundColor: 'var(--md-surface-low)',
+                        borderColor: 'var(--md-outline-variant)',
+                        color: 'var(--md-on-surface)',
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label htmlFor="input-sync-token" className="block text-xs font-semibold">
+                        Token / PIN segreto personale
+                      </label>
+                      <button
+                        id="btn-generate-pin"
+                        type="button"
+                        onClick={() => {
+                          const nextPin = generateRandomPin();
+                          setTokenInput(nextPin);
+                          setShowToken(true);
+                          onSaveSyncConfig(urlInput, nextPin, false);
+                          onShowToast('PIN generato e salvato su questo dispositivo.', 'ok');
+                        }}
+                        className="md-pill-btn px-2.5 py-1 text-[11px] font-semibold border inline-flex items-center gap-1 cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--md-surface-low)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-primary)',
+                        }}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>Genera PIN</span>
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        id="input-sync-token"
+                        type={showToken ? 'text' : 'password'}
+                        value={tokenInput}
+                        onChange={(e) => setTokenInput(e.target.value)}
+                        placeholder="Inserisci o genera PIN"
+                        className="w-full h-11 rounded-xl px-3 text-base border outline-none"
+                        style={{
+                          backgroundColor: 'var(--md-surface-low)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                      />
+                      <button
+                        id="btn-toggle-token-visibility"
+                        type="button"
+                        onClick={() => setShowToken((v) => !v)}
+                        aria-label={showToken ? 'Nascondi PIN' : 'Mostra PIN'}
+                        className="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--md-surface-low)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface-variant)',
+                        }}
+                      >
+                        {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    id="btn-copy-apps-script"
+                    type="button"
+                    onClick={async () => {
+                      let activePin = tokenInput.trim();
+                      if (!activePin) {
+                        activePin = generateRandomPin();
+                        setTokenInput(activePin);
+                        setShowToken(true);
+                      }
+                      onSaveSyncConfig(urlInput, activePin, false);
+                      const code = buildAppsScriptCode(activePin);
+                      const copied = await copyTextToClipboard(code);
+                      if (copied) {
+                        setCopiedScript(true);
+                        onShowToast('Codice Apps Script copiato col tuo PIN!', 'ok');
+                      } else {
+                        onShowToast('Copia non riuscita dal browser: riprova.', 'warn');
+                      }
+                    }}
+                    className="md-pill-btn w-full min-h-[42px] px-3.5 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    style={{
+                      backgroundColor: copiedScript
+                        ? 'var(--lca-verde-bg)'
+                        : 'var(--md-secondary-container)',
+                      color: copiedScript
+                        ? 'var(--lca-verde-text)'
+                        : 'var(--md-on-secondary-container)',
+                    }}
+                  >
+                    {copiedScript ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    <span>
+                      {copiedScript
+                        ? 'Codice copiato col tuo PIN!'
+                        : 'Copia codice Apps Script (già pronto col tuo PIN)'}
+                    </span>
+                  </button>
+
+                  <button
+                    id="btn-save-test-sync"
+                    type="button"
+                    disabled={isSyncing || !configured}
+                    onClick={() => onSaveSyncConfig(urlInput, tokenInput, true)}
+                    className="md-pill-btn w-full min-h-[44px] px-4 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    style={{
+                      backgroundColor: 'var(--md-primary)',
+                      color: 'var(--md-on-primary)',
+                    }}
+                  >
+                    {isSyncing ? 'Verifica in corso...' : 'Salva & Testa Collegamento Drive'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Backup & Reset */}
+              <div
+                className="pt-4 border-t space-y-2.5"
+                style={{ borderColor: 'var(--md-outline-variant)' }}
+              >
+                <h4
+                  className="text-xs font-semibold uppercase tracking-wide"
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                >
+                  Backup JSON & Reset
+                </h4>
+
                 <button
-                  id="btn-reset-logs-cancel"
+                  id="btn-share-json"
                   type="button"
-                  onClick={() => setConfirmResetArmed(false)}
-                  className="md-pill-btn h-10 px-3 text-xs font-semibold border cursor-pointer"
+                  onClick={onShareJson}
+                  className="md-pill-btn w-full min-h-[44px] px-4 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                   style={{
-                    backgroundColor: 'var(--md-surface)',
-                    borderColor: 'var(--md-outline-variant)',
-                    color: 'var(--md-on-surface)',
+                    backgroundColor: 'var(--md-secondary-container)',
+                    color: 'var(--md-on-secondary-container)',
                   }}
                 >
-                  Annulla
+                  <Share2 className="w-4 h-4" />
+                  <span>Condividi dal Telefono (Drive / Chat PT / File)</span>
                 </button>
-                <button
-                  id="btn-reset-logs-confirm"
-                  type="button"
-                  onClick={() => {
-                    onResetTestLogs();
-                    setConfirmResetArmed(false);
-                  }}
-                  className="md-pill-btn h-10 px-3 text-xs font-semibold cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--lca-rosso-active)',
-                    color: '#FFFFFF',
-                  }}
-                >
-                  Conferma Azzeramento
-                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    id="btn-export-json"
+                    type="button"
+                    onClick={onExportJson}
+                    className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--md-surface-low)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Esporta JSON</span>
+                  </button>
+
+                  <button
+                    id="btn-import-json"
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--md-surface-low)',
+                      borderColor: 'var(--md-outline-variant)',
+                      color: 'var(--md-on-surface)',
+                    }}
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>Importa JSON</span>
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    id="input-import-json"
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) onImportJson(file);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+
+                {!confirmResetArmed ? (
+                  <button
+                    id="btn-reset-logs-arm"
+                    type="button"
+                    onClick={() => setConfirmResetArmed(true)}
+                    className="md-pill-btn w-full min-h-[44px] px-4 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--lca-rosso-bg)',
+                      borderColor: 'var(--lca-rosso-border)',
+                      color: 'var(--lca-rosso-text)',
+                    }}
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Azzera log di test (mantieni scheda PT)</span>
+                  </button>
+                ) : (
+                  <div
+                    className="rounded-2xl p-3 border space-y-2"
+                    style={{
+                      backgroundColor: 'var(--lca-rosso-bg)',
+                      borderColor: 'var(--lca-rosso-border)',
+                      color: 'var(--lca-rosso-text)',
+                    }}
+                  >
+                    <p className="text-xs font-semibold">
+                      Confermi di azzerare tutte le serie registrate, date e note mantenendo
+                      intatta la scheda PT?
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        id="btn-reset-logs-cancel"
+                        type="button"
+                        onClick={() => setConfirmResetArmed(false)}
+                        className="md-pill-btn h-10 px-3 text-xs font-semibold border cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--md-surface)',
+                          borderColor: 'var(--md-outline-variant)',
+                          color: 'var(--md-on-surface)',
+                        }}
+                      >
+                        Annulla
+                      </button>
+                      <button
+                        id="btn-reset-logs-confirm"
+                        type="button"
+                        onClick={() => {
+                          onResetTestLogs();
+                          setConfirmResetArmed(false);
+                        }}
+                        className="md-pill-btn h-10 px-3 text-xs font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--lca-rosso-active)',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        Conferma Azzeramento
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
