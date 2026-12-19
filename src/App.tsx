@@ -46,6 +46,7 @@ import {
   mergeRemoteAndLocal,
   pullFromDrive,
   pushToDrive,
+  syncCalendarViaAppsScript,
 } from './lib/sync';
 import type {
   ActiveTimerState,
@@ -82,6 +83,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [bodyMetricsOpen, setBodyMetricsOpen] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [isCalendarSyncing, setIsCalendarSyncing] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<{ text: string; tone: 'info' | 'ok' | 'warn' | 'err' } | null>(null);
   const [conflictState, setConflictState] = useState<{
     remoteUpdatedAt: string | null;
@@ -454,7 +456,8 @@ export function App() {
     async (
       targetDb: WorkoutDatabase,
       force = false,
-      successMessage = 'Sincronizzato con Google Drive!'
+      successMessage = 'Sincronizzato con Google Drive!',
+      syncCalendar = false
     ) => {
       const cfg = syncConfigRef.current;
       if (!isSyncConfigured(cfg)) {
@@ -463,18 +466,23 @@ export function App() {
       }
 
       setIsSyncing(true);
-      const res = await pushToDrive(cfg, targetDb, force);
+      const res = await pushToDrive(cfg, targetDb, force, syncCalendar);
       setIsSyncing(false);
 
       if (res.ok && res.db) {
         dbRef.current = res.db;
         await saveWorkoutDb(res.db);
         setDb(res.db);
+        const nowIso = new Date().toISOString();
+        const calSyncedOk = Boolean(res.calendarSync?.ok);
         const nextCfg: SyncConfig = {
           ...syncConfigRef.current,
-          lastSyncedAt: new Date().toISOString(),
+          lastSyncedAt: nowIso,
           lastRemoteUpdatedAt: res.updatedAt ?? res.db.updatedAt,
           lastSyncedFingerprint: computeDbContentFingerprint(res.db),
+          lastCalendarSyncedAt: calSyncedOk
+            ? nowIso
+            : syncConfigRef.current.lastCalendarSyncedAt,
           dirty: false,
           dirtyDayKeys: [],
           lastSyncError: null,
@@ -483,7 +491,10 @@ export function App() {
         saveSyncConfig(nextCfg);
         setSyncConfig(nextCfg);
         setConflictState(null);
-        showToast(successMessage, 'ok');
+        showToast(
+          calSyncedOk ? `${successMessage} (+ Google Calendar)` : successMessage,
+          'ok'
+        );
       } else if (res.error === 'CONFLICT') {
         setConflictState({
           remoteUpdatedAt: res.remoteUpdatedAt ?? null,
@@ -502,6 +513,49 @@ export function App() {
     },
     [showToast]
   );
+
+  const handleSyncGoogleCalendar = useCallback(async () => {
+    const cfg = syncConfigRef.current;
+    if (!isSyncConfigured(cfg)) {
+      setSettingsOpen(true);
+      showToast('Configura prima Apps Script nelle Impostazioni.', 'info');
+      return;
+    }
+
+    setIsCalendarSyncing(true);
+    const res = await syncCalendarViaAppsScript(cfg, dbRef.current);
+    setIsCalendarSyncing(false);
+
+    if (res.ok) {
+      const nextCfg: SyncConfig = {
+        ...syncConfigRef.current,
+        lastCalendarSyncedAt: new Date().toISOString(),
+        lastSyncError: null,
+      };
+      syncConfigRef.current = nextCfg;
+      saveSyncConfig(nextCfg);
+      setSyncConfig(nextCfg);
+
+      const created = res.created ?? 0;
+      const updated = res.updated ?? 0;
+      const total = res.synced ?? 0;
+      if (total === 0) {
+        showToast('Nessuna seduta con data da sincronizzare su Google Calendar.', 'info');
+      } else if (created > 0 || updated > 0) {
+        showToast(
+          `Google Calendar "${res.calendarName ?? 'Workout'}" aggiornato (${created} nuove, ${updated} modificate).`,
+          'ok'
+        );
+      } else {
+        showToast(
+          `Google Calendar "${res.calendarName ?? 'Workout'}" già allineato (${total} sedute).`,
+          'ok'
+        );
+      }
+    } else {
+      showToast(res.message || 'Errore sincronizzazione Google Calendar.', 'warn');
+    }
+  }, [showToast]);
 
   const handleAddMeasurement = useCallback(
     async (entry: Omit<BodyMeasurementEntry, 'id'>) => {
@@ -751,9 +805,14 @@ export function App() {
 
       const nextPtr = findNextSession(next);
       setHomePreviewSession(nextPtr);
-      await executePush(next, false);
+      await executePush(
+        next,
+        false,
+        'Seduta salvata e sincronizzata su Drive!',
+        prefs.autoSyncCalendar
+      );
     },
-    [executePush]
+    [executePush, prefs.autoSyncCalendar]
   );
 
   const handleSyncChipClick = () => {
@@ -1183,11 +1242,17 @@ export function App() {
         {activeTab === 'history' && (
           <HistoryView
             db={db}
+            isDriveConfigured={configured}
+            isCalendarSyncing={isCalendarSyncing}
+            lastCalendarSyncedAt={syncConfig.lastCalendarSyncedAt}
             onOpenSession={(ptr) => {
               setActiveWorkoutSession(ptr);
               setHomePreviewSession(ptr);
               setActiveTab('session');
             }}
+            onSyncGoogleCalendar={() => void handleSyncGoogleCalendar()}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onShowToast={showToast}
           />
         )}
       </main>
@@ -1314,11 +1379,13 @@ export function App() {
         prefs={prefs}
         syncConfig={syncConfig}
         isSyncing={isSyncing}
+        isCalendarSyncing={isCalendarSyncing}
         onClose={() => setSettingsOpen(false)}
         onUpdatePrefs={handleUpdatePrefs}
         onSaveSyncConfig={handleSaveSyncConfig}
         onManualPull={() => void handleManualPull()}
         onManualPush={() => void executePush(db, false)}
+        onSyncGoogleCalendar={() => void handleSyncGoogleCalendar()}
         onExportJson={handleExportJson}
         onShareJson={() => void handleShareJson()}
         onImportJson={(f) => void handleImportJson(f)}

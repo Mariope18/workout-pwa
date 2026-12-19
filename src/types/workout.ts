@@ -146,6 +146,7 @@ export interface UiPrefs {
   soundEnabled: boolean;
   vibrationEnabled: boolean;
   sequentialLock: boolean;
+  autoSyncCalendar: boolean;
 }
 
 export interface SyncConfig {
@@ -154,6 +155,7 @@ export interface SyncConfig {
   lastSyncedAt: string | null;
   lastRemoteUpdatedAt: string | null;
   lastSyncedFingerprint: string | null;
+  lastCalendarSyncedAt: string | null;
   dirty: boolean;
   dirtyDayKeys: string[];
   lastSyncError: string | null;

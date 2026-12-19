@@ -1,16 +1,43 @@
-import { Archive, Calendar, ChevronRight, Layers, TrendingUp, X } from 'lucide-react';
+import {
+  Archive,
+  Calendar,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  Layers,
+  Loader2,
+  RefreshCw,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import {
+  buildGoogleCalendarUrl,
+  buildMonthGrid,
+  downloadIcsFile,
+  formatFullDateIt,
+  formatMonthYearIt,
+  isValidIsoDate,
+  parseIsoDateParts,
+  WEEKDAY_LABELS_IT,
+  type CalendarWorkoutEntry,
+} from '../lib/calendar';
 import {
   calculateEstimated1Rm,
   formatDecimalIt,
   formatDisplayDateIt,
+  formatTimestampIt,
   getBestExercise1RmInDay,
   getDayStats,
   getDayStatusLabel,
+  getLocalIsoDate,
   hasDayLoggedData,
 } from '../lib/metrics';
 import type {
   ActiveCycle,
+  LcaTrafficLight,
   SessionPointer,
   WorkoutDatabase,
   WorkoutDay,
@@ -19,7 +46,13 @@ import { LcaBadge } from './LcaTrafficLight';
 
 interface HistoryViewProps {
   db: WorkoutDatabase;
+  isDriveConfigured: boolean;
+  isCalendarSyncing: boolean;
+  lastCalendarSyncedAt: string | null;
   onOpenSession: (ptr: SessionPointer) => void;
+  onSyncGoogleCalendar: () => void;
+  onOpenSettings: () => void;
+  onShowToast: (text: string, tone?: 'info' | 'ok' | 'warn' | 'err') => void;
 }
 
 interface CycleEntry {
@@ -60,8 +93,48 @@ function makeShortCycleTag(cycle: ActiveCycle, index: number): string {
   return `C${index + 1}`;
 }
 
-export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
+function pickWorstLca(entries: CalendarWorkoutEntry[]): LcaTrafficLight {
+  if (entries.some((e) => e.day.lcaStatus === 'Rosso')) return 'Rosso';
+  if (entries.some((e) => e.day.lcaStatus === 'Giallo')) return 'Giallo';
+  return 'Verde';
+}
+
+function getLcaPillColors(status: LcaTrafficLight): { bg: string; text: string; border: string } {
+  switch (status) {
+    case 'Rosso':
+      return {
+        bg: 'var(--lca-rosso-bg)',
+        text: 'var(--lca-rosso-text)',
+        border: 'var(--lca-rosso-border)',
+      };
+    case 'Giallo':
+      return {
+        bg: 'var(--lca-giallo-bg)',
+        text: 'var(--lca-giallo-text)',
+        border: 'var(--lca-giallo-border)',
+      };
+    case 'Verde':
+    default:
+      return {
+        bg: 'var(--lca-verde-bg)',
+        text: 'var(--lca-verde-text)',
+        border: 'var(--lca-verde-border)',
+      };
+  }
+}
+
+export function HistoryView({
+  db,
+  isDriveConfigured,
+  isCalendarSyncing,
+  lastCalendarSyncedAt,
+  onOpenSession,
+  onSyncGoogleCalendar,
+  onOpenSettings,
+  onShowToast,
+}: HistoryViewProps) {
   const { activeCycle } = db;
+  const todayIso = useMemo(() => getLocalIsoDate(), []);
 
   const allCycles = useMemo<CycleEntry[]>(() => {
     const validArchived = (Array.isArray(db.archivedCycles) ? db.archivedCycles : []).filter(
@@ -82,8 +155,6 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
 
   const hasArchived = allCycles.length > 1;
   const [cycleFilter, setCycleFilter] = useState<string>('all');
-  const [weekFilter, setWeekFilter] = useState<number | 'all'>('all');
-  const [codeFilter, setCodeFilter] = useState<string>('all');
   const [archivedPreview, setArchivedPreview] = useState<ArchivedDayPreview | null>(null);
 
   const visibleCycles = useMemo(() => {
@@ -124,24 +195,6 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
 
   const selectedExercise =
     exerciseOptions.find((e) => e.id === selectedExId) ?? exerciseOptions[0];
-
-  const availableWeekNumbers = useMemo(() => {
-    const nums = new Set<number>();
-    for (const { cycle } of visibleCycles) {
-      for (const w of cycle.weeks) nums.add(w.weekNumber);
-    }
-    return Array.from(nums).sort((a, b) => a - b);
-  }, [visibleCycles]);
-
-  const availableSessionCodes = useMemo(() => {
-    const codes = new Set<string>();
-    for (const { cycle } of visibleCycles) {
-      for (const w of cycle.weeks) {
-        for (const d of w.days) codes.add(d.sessionCode);
-      }
-    }
-    return Array.from(codes).sort((a, b) => a.localeCompare(b));
-  }, [visibleCycles]);
 
   const trendPoints = useMemo<TrendPoint[]>(() => {
     if (!selectedExercise) return [];
@@ -188,27 +241,16 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
     return pts;
   }, [visibleCycles, selectedExercise, hasArchived, cycleFilter]);
 
-  const sessionRows = useMemo(() => {
-    const rows: Array<{
-      cycleId: string;
-      cycleTitle: string;
-      shortTag: string;
-      isArchived: boolean;
-      weekNumber: number;
-      phase: string;
-      bodyweightKg: number | null;
-      day: WorkoutDay;
-      logged: boolean;
-    }> = [];
-
-    // Mostra il ciclo più recente (attivo) prima dei cicli archiviati nell'elenco
-    const orderedForList = [...visibleCycles].reverse();
-    for (const { cycle, isArchived, shortTag } of orderedForList) {
+  // All dated workout entries across visible cycles
+  const datedEntries = useMemo<CalendarWorkoutEntry[]>(() => {
+    const list: CalendarWorkoutEntry[] = [];
+    for (const { cycle, isArchived, shortTag } of visibleCycles) {
       for (const w of cycle.weeks) {
-        if (weekFilter !== 'all' && w.weekNumber !== weekFilter) continue;
         for (const d of w.days) {
-          if (codeFilter !== 'all' && d.sessionCode !== codeFilter) continue;
-          rows.push({
+          if (!isValidIsoDate(d.date)) continue;
+          const logged = hasDayLoggedData(d);
+          if (d.status === 'planned' && !logged) continue;
+          list.push({
             cycleId: cycle.id,
             cycleTitle: cycle.title,
             shortTag,
@@ -217,13 +259,64 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
             phase: w.phase,
             bodyweightKg: w.bodyweightKg,
             day: d,
-            logged: hasDayLoggedData(d),
+            logged,
           });
         }
       }
     }
-    return rows;
-  }, [visibleCycles, weekFilter, codeFilter]);
+    return list.sort((a, b) => (a.day.date ?? '').localeCompare(b.day.date ?? ''));
+  }, [visibleCycles]);
+
+  const entriesByDate = useMemo(() => {
+    const map = new Map<string, CalendarWorkoutEntry[]>();
+    for (const entry of datedEntries) {
+      const iso = entry.day.date;
+      if (!iso) continue;
+      const existing = map.get(iso);
+      if (existing) {
+        existing.push(entry);
+      } else {
+        map.set(iso, [entry]);
+      }
+    }
+    return map;
+  }, [datedEntries]);
+
+  const latestDatedEntry = datedEntries.length > 0 ? datedEntries[datedEntries.length - 1] : null;
+  const initialIsoDate = latestDatedEntry?.day.date ?? todayIso;
+  const initialParts = parseIsoDateParts(initialIsoDate) ?? {
+    year: new Date().getFullYear(),
+    month: new Date().getMonth(),
+    day: new Date().getDate(),
+  };
+
+  const [viewYear, setViewYear] = useState<number>(initialParts.year);
+  const [viewMonth, setViewMonth] = useState<number>(initialParts.month);
+  const [selectedIsoDate, setSelectedIsoDate] = useState<string>(initialIsoDate);
+
+  // When changing mesocycle filter, jump to that cycle's latest session if current selection has none
+  useEffect(() => {
+    if (!entriesByDate.has(selectedIsoDate) && latestDatedEntry?.day.date) {
+      const parts = parseIsoDateParts(latestDatedEntry.day.date);
+      if (parts) {
+        setViewYear(parts.year);
+        setViewMonth(parts.month);
+        setSelectedIsoDate(latestDatedEntry.day.date);
+      }
+    }
+  }, [cycleFilter, entriesByDate, latestDatedEntry, selectedIsoDate]);
+
+  const monthGrid = useMemo(
+    () => buildMonthGrid(viewYear, viewMonth, todayIso),
+    [viewYear, viewMonth, todayIso]
+  );
+
+  const monthSessionCount = useMemo(() => {
+    const prefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
+    return datedEntries.filter((e) => e.day.date?.startsWith(prefix)).length;
+  }, [datedEntries, viewYear, viewMonth]);
+
+  const selectedDayEntries = entriesByDate.get(selectedIsoDate) ?? [];
 
   const completedCount = useMemo(
     () =>
@@ -238,6 +331,58 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
       ),
     [visibleCycles]
   );
+
+  const todayParts = parseIsoDateParts(todayIso);
+  const isViewingTodayMonth =
+    todayParts !== null && viewYear === todayParts.year && viewMonth === todayParts.month;
+
+  const handlePrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const handleJumpToIso = (isoDate: string) => {
+    const parts = parseIsoDateParts(isoDate);
+    if (!parts) return;
+    setViewYear(parts.year);
+    setViewMonth(parts.month);
+    setSelectedIsoDate(isoDate);
+  };
+
+  const handleExportAllIcs = () => {
+    const ok = downloadIcsFile(datedEntries, `workout_calendario_${todayIso}.ics`);
+    if (ok) {
+      onShowToast(
+        `File .ics esportato (${datedEntries.length} ${datedEntries.length === 1 ? 'seduta' : 'sedute'}).`,
+        'ok'
+      );
+    } else {
+      onShowToast('Nessuna seduta con data da esportare nel calendario.', 'warn');
+    }
+  };
+
+  const handleExportSingleIcs = (entry: CalendarWorkoutEntry) => {
+    const ok = downloadIcsFile(
+      [entry],
+      `workout_S${entry.weekNumber}_G${entry.day.dayNumber}_${entry.day.date ?? todayIso}.ics`
+    );
+    if (ok) {
+      onShowToast('Evento .ics scaricato.', 'ok');
+    }
+  };
 
   // Compute SVG chart geometry if trendPoints has items
   const chartGeom = useMemo(() => {
@@ -284,11 +429,7 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
             <button
               id="btn-history-cycle-all"
               type="button"
-              onClick={() => {
-                setCycleFilter('all');
-                setWeekFilter('all');
-                setCodeFilter('all');
-              }}
+              onClick={() => setCycleFilter('all')}
               className="md-pill-btn shrink-0 px-3 py-1.5 text-xs font-semibold border cursor-pointer"
               style={{
                 backgroundColor:
@@ -309,11 +450,7 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
                   key={cycle.id}
                   id={`btn-history-cycle-${cycle.id}`}
                   type="button"
-                  onClick={() => {
-                    setCycleFilter(cycle.id);
-                    setWeekFilter('all');
-                    setCodeFilter('all');
-                  }}
+                  onClick={() => setCycleFilter(cycle.id)}
                   className="md-pill-btn shrink-0 px-3 py-1.5 text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--md-primary)' : 'var(--md-surface-low)',
@@ -333,344 +470,632 @@ export function HistoryView({ db, onOpenSession }: HistoryViewProps) {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
-      {/* Trend 1RM Stimato */}
-      <section className="md-card p-4 space-y-3 lg:col-span-6" aria-label="Trend 1RM stimato per esercizio">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
-            <h2 className="text-sm font-bold">
-              {selectedExercise?.isBodyweight
-                ? 'Trend Volume Ripetizioni'
-                : 'Trend 1RM Stimato (kg)'}
-            </h2>
-          </div>
-          <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--md-on-surface-variant)' }}>
-            {completedCount} {completedCount === 1 ? 'seduta chiusa' : 'sedute chiuse'}
-          </span>
-        </div>
+        {/* Calendario Sedute & Google Calendar */}
+        <section
+          className="md-card p-4 space-y-3.5 lg:col-span-6 lg:order-2"
+          aria-label="Calendario sedute e sincronizzazione Google Calendar"
+        >
+          {/* Header + Google Calendar actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 shrink-0" style={{ color: 'var(--md-primary)' }} />
+                <h2 className="text-sm font-bold">Calendario Sedute</h2>
+              </div>
+              <p className="text-[11px] mt-0.5" style={{ color: 'var(--md-on-surface-variant)' }}>
+                {monthSessionCount}{' '}
+                {monthSessionCount === 1 ? 'seduta nel mese' : 'sedute nel mese'}
+                {lastCalendarSyncedAt
+                  ? ` · Google Calendar: ${formatTimestampIt(lastCalendarSyncedAt)}`
+                  : ''}
+              </p>
+            </div>
 
-        {/* Exercise Selector Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {exerciseOptions.map((ex) => {
-            const active = ex.id === selectedExercise?.id;
-            return (
+            <div className="flex items-center gap-1.5">
               <button
-                key={ex.id}
-                id={`btn-history-ex-${ex.id}`}
+                id="btn-sync-google-calendar"
                 type="button"
-                onClick={() => setSelectedExId(ex.id)}
-                className="md-pill-btn shrink-0 px-3 py-1.5 text-xs font-semibold border cursor-pointer"
+                disabled={isCalendarSyncing}
+                onClick={isDriveConfigured ? onSyncGoogleCalendar : onOpenSettings}
+                title={
+                  isDriveConfigured
+                    ? 'Sincronizza tutte le sedute svolte sul calendario "Workout" di Google Calendar'
+                    : 'Configura Apps Script nelle Impostazioni per sincronizzare Google Calendar'
+                }
+                className="md-pill-btn px-3 py-1.5 text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
                 style={{
-                  backgroundColor: active
-                    ? 'var(--md-primary-container)'
-                    : 'var(--md-surface-low)',
-                  color: active
-                    ? 'var(--md-on-primary-container)'
-                    : 'var(--md-on-surface-variant)',
-                  borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                  backgroundColor: 'var(--md-primary-container)',
+                  color: 'var(--md-on-primary-container)',
+                  borderColor: 'var(--md-primary)',
                 }}
               >
-                {ex.name}
-              </button>
-            );
-          })}
-        </div>
-
-        {chartGeom && trendPoints.length > 0 ? (
-          <div className="space-y-2.5">
-            <div
-              className="rounded-2xl p-2.5 border"
-              style={{
-                backgroundColor: 'var(--md-surface-low)',
-                borderColor: 'var(--md-outline-variant)',
-              }}
-            >
-              <svg
-                viewBox={`0 0 ${chartGeom.width} ${chartGeom.height}`}
-                className="w-full h-32 overflow-visible"
-                role="img"
-                aria-label={`Grafico andamento ${selectedExercise?.name ?? ''}`}
-              >
-                {chartGeom.coords.length > 1 && (
-                  <polyline
-                    fill="none"
-                    stroke="var(--md-primary)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    points={chartGeom.polyline}
-                  />
+                {isCalendarSyncing ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5" />
                 )}
-                {chartGeom.coords.map((pt) => (
-                  <g key={pt.key}>
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="5"
-                      fill="var(--md-primary)"
-                      stroke="var(--md-surface)"
-                      strokeWidth="2"
-                    />
-                    <text
-                      x={pt.x}
-                      y={pt.y - 10}
-                      textAnchor="middle"
-                      fontSize="11"
-                      fontWeight="700"
-                      fill="var(--md-on-surface)"
-                    >
-                      {formatDecimalIt(pt.value)}
-                      {selectedExercise?.isBodyweight ? 'r' : ' kg'}
-                    </text>
-                    <text
-                      x={pt.x}
-                      y={chartGeom.height - 2}
-                      textAnchor="middle"
-                      fontSize="9.5"
-                      fill="var(--md-on-surface-variant)"
-                    >
-                      {pt.label}
-                    </text>
-                  </g>
-                ))}
-              </svg>
-            </div>
+                <span>{isDriveConfigured ? 'Google Calendar' : 'Collega Google'}</span>
+              </button>
 
-            <div className="space-y-1.5">
-              {trendPoints.map((pt) => (
-                <div
-                  key={pt.key}
-                  className="rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                  style={{ backgroundColor: 'var(--md-surface-low)' }}
-                >
-                  <div className="min-w-0">
-                    <span className="font-bold">{pt.label}</span>
-                    <span className="mx-1.5 opacity-50">·</span>
-                    <span style={{ color: 'var(--md-on-surface-variant)' }}>{pt.dateLabel}</span>
-                    <p className="text-[11px] truncate" style={{ color: 'var(--md-on-surface-variant)' }}>
-                      {pt.detail}
-                    </p>
-                  </div>
-                  <span
-                    className="font-bold tabular-nums px-2.5 py-1 rounded-full shrink-0"
-                    style={{
-                      backgroundColor: 'var(--md-primary-container)',
-                      color: 'var(--md-on-primary-container)',
-                    }}
-                  >
-                    {formatDecimalIt(pt.value)}
-                    {selectedExercise?.isBodyweight ? ' reps' : ' kg'}
-                  </span>
-                </div>
-              ))}
+              <button
+                id="btn-export-all-ics"
+                type="button"
+                onClick={handleExportAllIcs}
+                disabled={datedEntries.length === 0}
+                title="Scarica file .ics con tutte le sedute svolte"
+                aria-label="Esporta calendario in formato .ics"
+                className="md-pill-btn px-2.5 py-1.5 text-xs font-semibold border inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                style={{
+                  backgroundColor: 'var(--md-surface-low)',
+                  color: 'var(--md-on-surface-variant)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>.ics</span>
+              </button>
             </div>
           </div>
-        ) : (
+
+          {/* Month Navigation */}
           <div
-            className="rounded-2xl p-4 text-center text-xs"
+            className="rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2 border"
             style={{
               backgroundColor: 'var(--md-surface-low)',
-              color: 'var(--md-on-surface-variant)',
+              borderColor: 'var(--md-outline-variant)',
             }}
           >
-            Completa almeno una serie di <strong>{selectedExercise?.name}</strong> per visualizzare
-            il trend {selectedExercise?.isBodyweight ? 'ripetizioni' : '1RM stimato'}.
-          </div>
-        )}
-      </section>
-
-      {/* Cronologia Sedute & Semaforo LCA */}
-      <section className="md-card p-4 space-y-3 lg:col-span-6" aria-label="Elenco sedute e cronologia LCA">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
-            <h2 className="text-sm font-bold">Sedute & Cronologia Semaforo LCA</h2>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            id="btn-filter-week-all"
-            type="button"
-            onClick={() => setWeekFilter('all')}
-            className="md-pill-btn px-3 py-1 text-xs font-semibold border cursor-pointer"
-            style={{
-              backgroundColor:
-                weekFilter === 'all' ? 'var(--md-secondary-container)' : 'var(--md-surface-low)',
-              color:
-                weekFilter === 'all'
-                  ? 'var(--md-on-secondary-container)'
-                  : 'var(--md-on-surface-variant)',
-              borderColor: weekFilter === 'all' ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-            }}
-          >
-            Tutte
-          </button>
-          {availableWeekNumbers.map((wNum) => (
             <button
-              key={wNum}
-              id={`btn-filter-week-${wNum}`}
+              id="btn-calendar-prev-month"
               type="button"
-              onClick={() => setWeekFilter(wNum)}
-              className="md-pill-btn px-3 py-1 text-xs font-semibold border cursor-pointer"
+              onClick={handlePrevMonth}
+              aria-label="Mese precedente"
+              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors"
               style={{
-                backgroundColor:
-                  weekFilter === wNum
-                    ? 'var(--md-secondary-container)'
-                    : 'var(--md-surface-low)',
-                color:
-                  weekFilter === wNum
-                    ? 'var(--md-on-secondary-container)'
-                    : 'var(--md-on-surface-variant)',
-                borderColor:
-                  weekFilter === wNum ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                backgroundColor: 'var(--md-surface)',
+                color: 'var(--md-on-surface)',
               }}
             >
-              Sett. {wNum}
+              <ChevronLeft className="w-4 h-4" />
             </button>
-          ))}
 
-          {availableSessionCodes.length > 1 && (
-            <>
-              <span className="mx-1 opacity-30">|</span>
-              <button
-                id="btn-filter-code-all"
-                type="button"
-                onClick={() => setCodeFilter('all')}
-                className="md-pill-btn px-3 py-1 text-xs font-semibold border cursor-pointer"
-                style={{
-                  backgroundColor:
-                    codeFilter === 'all'
-                      ? 'var(--md-secondary-container)'
-                      : 'var(--md-surface-low)',
-                  color:
-                    codeFilter === 'all'
-                      ? 'var(--md-on-secondary-container)'
-                      : 'var(--md-on-surface-variant)',
-                  borderColor:
-                    codeFilter === 'all' ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                }}
-              >
-                {availableSessionCodes.join('+')}
-              </button>
-              {availableSessionCodes.map((code) => (
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-bold tracking-tight">
+                {formatMonthYearIt(viewYear, viewMonth)}
+              </span>
+              {(!isViewingTodayMonth || selectedIsoDate !== todayIso) && (
                 <button
-                  key={code}
-                  id={`btn-filter-code-${code.toLowerCase()}`}
+                  id="btn-calendar-today"
                   type="button"
-                  onClick={() => setCodeFilter(code)}
-                  className="md-pill-btn px-3 py-1 text-xs font-semibold border cursor-pointer"
+                  onClick={() => handleJumpToIso(todayIso)}
+                  className="md-pill-btn px-2.5 py-0.5 text-[11px] font-semibold border cursor-pointer"
                   style={{
-                    backgroundColor:
-                      codeFilter === code
-                        ? 'var(--md-secondary-container)'
-                        : 'var(--md-surface-low)',
-                    color:
-                      codeFilter === code
-                        ? 'var(--md-on-secondary-container)'
-                        : 'var(--md-on-surface-variant)',
-                    borderColor:
-                      codeFilter === code ? 'var(--md-primary)' : 'var(--md-outline-variant)',
-                  }}
-                >
-                  Seduta {code}
-                </button>
-              ))}
-            </>
-          )}
-        </div>
-
-        {/* Session List */}
-        <div className="space-y-2">
-          {sessionRows.map(
-            ({ cycleId, cycleTitle, shortTag, isArchived, weekNumber, bodyweightKg, day, logged }) => {
-              const stats = getDayStats(day);
-              return (
-                <button
-                  key={`${cycleId}-${weekNumber}-${day.dayNumber}`}
-                  id={`btn-history-session-${isArchived ? `${cycleId}-` : ''}w${weekNumber}-d${day.dayNumber}`}
-                  type="button"
-                  onClick={() => {
-                    if (isArchived) {
-                      setArchivedPreview({
-                        cycleTitle,
-                        weekNumber,
-                        bodyweightKg,
-                        day,
-                      });
-                    } else {
-                      onOpenSession({ weekNumber, dayNumber: day.dayNumber });
-                    }
-                  }}
-                  className="w-full rounded-2xl p-3.5 text-left border flex items-center justify-between gap-3 cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor: logged ? 'var(--md-surface-low)' : 'var(--md-surface)',
+                    backgroundColor: 'var(--md-surface)',
+                    color: 'var(--md-primary)',
                     borderColor: 'var(--md-outline-variant)',
                   }}
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {hasArchived && (
-                        <span
-                          className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
-                          style={{
-                            backgroundColor: isArchived
-                              ? 'var(--md-surface-container)'
-                              : 'var(--md-primary-container)',
-                            color: isArchived
-                              ? 'var(--md-on-surface-variant)'
-                              : 'var(--md-on-primary-container)',
-                          }}
-                        >
-                          {isArchived && <Archive className="w-2.5 h-2.5" />}
-                          <span>{shortTag}</span>
-                        </span>
-                      )}
-                      <span className="text-xs font-bold">
-                        Sett. {weekNumber} · G{day.dayNumber} ({day.sessionCode})
-                      </span>
-                      <LcaBadge status={day.lcaStatus} compact />
+                  Oggi
+                </button>
+              )}
+            </div>
+
+            <button
+              id="btn-calendar-next-month"
+              type="button"
+              onClick={handleNextMonth}
+              aria-label="Mese successivo"
+              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+              style={{
+                backgroundColor: 'var(--md-surface)',
+                color: 'var(--md-on-surface)',
+              }}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Weekday Headers & Monthly Grid */}
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {WEEKDAY_LABELS_IT.map((label) => (
+                <span
+                  key={label}
+                  className="text-[11px] font-semibold py-1"
+                  style={{ color: 'var(--md-on-surface-variant)' }}
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-1" role="grid" aria-label="Giorni del mese">
+              {monthGrid.map((cell) => {
+                const dayEntries = entriesByDate.get(cell.isoDate) ?? [];
+                const hasWorkouts = dayEntries.length > 0;
+                const isSelected = cell.isoDate === selectedIsoDate;
+                const worstLca = hasWorkouts ? pickWorstLca(dayEntries) : null;
+                const lcaColors = worstLca ? getLcaPillColors(worstLca) : null;
+                const allInProgress =
+                  hasWorkouts && dayEntries.every((e) => e.day.status !== 'completed');
+                const codeLabel =
+                  dayEntries.length === 1
+                    ? dayEntries[0].day.sessionCode
+                    : dayEntries
+                        .slice(0, 2)
+                        .map((e) => e.day.sessionCode)
+                        .join('·');
+
+                return (
+                  <button
+                    key={cell.isoDate}
+                    id={`btn-cal-day-${cell.isoDate}`}
+                    type="button"
+                    onClick={() => {
+                      if (!cell.inCurrentMonth) {
+                        handleJumpToIso(cell.isoDate);
+                      } else {
+                        setSelectedIsoDate(cell.isoDate);
+                      }
+                    }}
+                    aria-pressed={isSelected}
+                    aria-current={cell.isToday ? 'date' : undefined}
+                    aria-label={`${formatFullDateIt(cell.isoDate)}${
+                      hasWorkouts
+                        ? `, ${dayEntries.length} ${dayEntries.length === 1 ? 'seduta' : 'sedute'}`
+                        : ''
+                    }`}
+                    className={`relative min-h-[52px] rounded-xl p-1 flex flex-col items-center justify-between transition-all cursor-pointer ${
+                      cell.inCurrentMonth ? '' : 'opacity-35'
+                    }`}
+                    style={{
+                      backgroundColor: isSelected
+                        ? 'var(--md-primary-container)'
+                        : hasWorkouts
+                          ? 'var(--md-surface-low)'
+                          : 'transparent',
+                      borderWidth: isSelected ? '2px' : '1px',
+                      borderStyle: 'solid',
+                      borderColor: isSelected
+                        ? 'var(--md-primary)'
+                        : cell.isToday
+                          ? 'var(--md-primary)'
+                          : hasWorkouts
+                            ? 'var(--md-outline-variant)'
+                            : 'transparent',
+                    }}
+                  >
+                    <span
+                      className="text-xs tabular-nums leading-none mt-0.5"
+                      style={{
+                        fontWeight: cell.isToday || isSelected || hasWorkouts ? 700 : 500,
+                        color: isSelected
+                          ? 'var(--md-on-primary-container)'
+                          : cell.isToday
+                            ? 'var(--md-primary)'
+                            : 'var(--md-on-surface)',
+                      }}
+                    >
+                      {cell.dayOfMonth}
+                    </span>
+
+                    {hasWorkouts && lcaColors ? (
                       <span
-                        className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                        className="text-[10px] font-bold leading-none px-1.5 py-0.5 rounded-full max-w-full truncate"
                         style={{
-                          backgroundColor:
-                            day.status === 'completed'
-                              ? 'var(--lca-verde-bg)'
-                              : 'var(--md-surface-container)',
-                          color:
-                            day.status === 'completed'
-                              ? 'var(--lca-verde-text)'
-                              : 'var(--md-on-surface-variant)',
+                          backgroundColor: lcaColors.bg,
+                          color: lcaColors.text,
+                          border: `1px ${allInProgress ? 'dashed' : 'solid'} ${lcaColors.border}`,
                         }}
                       >
-                        {getDayStatusLabel(day.status)}
+                        {codeLabel}
                       </span>
-                    </div>
-
-                    <p className="text-xs truncate" style={{ color: 'var(--md-on-surface-variant)' }}>
-                      {formatDisplayDateIt(day.date)} · {stats.completedSets}/{stats.totalSets} serie
-                      {stats.totalVolumeKg > 0 ? ` · ${stats.totalVolumeKg} kg` : ''}
-                      {bodyweightKg !== null ? ` · Peso ${formatDecimalIt(bodyweightKg)} kg` : ''}
-                    </p>
-
-                    {day.sessionNote && (
-                      <p className="text-xs italic truncate" style={{ color: 'var(--md-on-surface)' }}>
-                        “{day.sessionNote}”
-                      </p>
+                    ) : (
+                      <span className="h-3.5" aria-hidden="true" />
                     )}
-                  </div>
+                  </button>
+                );
+              })}
+            </div>
 
-                  <ChevronRight
-                    className="w-4 h-4 shrink-0"
-                    style={{ color: 'var(--md-on-surface-variant)' }}
+            {/* Compact Legend */}
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]"
+              style={{ color: 'var(--md-on-surface-variant)' }}
+            >
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: 'var(--lca-verde-active)' }}
                   />
+                  LCA Verde
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: 'var(--lca-giallo-active)' }}
+                  />
+                  Giallo
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: 'var(--lca-rosso-active)' }}
+                  />
+                  Rosso
+                </span>
+              </div>
+              <span>{datedEntries.length} totali con data</span>
+            </div>
+          </div>
+
+          {/* Selected Day Detail Panel */}
+          <div
+            className="pt-3 border-t space-y-2.5"
+            style={{ borderColor: 'var(--md-outline-variant)' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold capitalize">{formatFullDateIt(selectedIsoDate)}</h3>
+              {selectedDayEntries.length > 0 && (
+                <span
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--md-surface-container)',
+                    color: 'var(--md-on-surface-variant)',
+                  }}
+                >
+                  {selectedDayEntries.length}{' '}
+                  {selectedDayEntries.length === 1 ? 'seduta' : 'sedute'}
+                </span>
+              )}
+            </div>
+
+            {selectedDayEntries.length > 0 ? (
+              <div className="space-y-2.5">
+                {selectedDayEntries.map((entry) => {
+                  const {
+                    cycleId,
+                    cycleTitle,
+                    shortTag,
+                    isArchived,
+                    weekNumber,
+                    bodyweightKg,
+                    day,
+                  } = entry;
+                  const stats = getDayStats(day);
+                  const gcalUrl = buildGoogleCalendarUrl(entry);
+
+                  return (
+                    <div
+                      key={`${cycleId}-${weekNumber}-${day.dayNumber}`}
+                      className="rounded-2xl p-3.5 border space-y-2.5"
+                      style={{
+                        backgroundColor: 'var(--md-surface-low)',
+                        borderColor: 'var(--md-outline-variant)',
+                      }}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {hasArchived && (
+                            <span
+                              className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                              style={{
+                                backgroundColor: isArchived
+                                  ? 'var(--md-surface-container)'
+                                  : 'var(--md-primary-container)',
+                                color: isArchived
+                                  ? 'var(--md-on-surface-variant)'
+                                  : 'var(--md-on-primary-container)',
+                              }}
+                            >
+                              {isArchived && <Archive className="w-2.5 h-2.5" />}
+                              <span>{shortTag}</span>
+                            </span>
+                          )}
+                          <span className="text-xs font-bold">
+                            Sett. {weekNumber} · G{day.dayNumber} ({day.sessionCode})
+                          </span>
+                          <LcaBadge status={day.lcaStatus} compact />
+                          <span
+                            className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                            style={{
+                              backgroundColor:
+                                day.status === 'completed'
+                                  ? 'var(--lca-verde-bg)'
+                                  : 'var(--md-surface-container)',
+                              color:
+                                day.status === 'completed'
+                                  ? 'var(--lca-verde-text)'
+                                  : 'var(--md-on-surface-variant)',
+                            }}
+                          >
+                            {getDayStatusLabel(day.status)}
+                          </span>
+                        </div>
+
+                        <p
+                          className="text-xs"
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                        >
+                          {day.title}
+                        </p>
+
+                        <p
+                          className="text-xs tabular-nums"
+                          style={{ color: 'var(--md-on-surface-variant)' }}
+                        >
+                          {stats.completedSets}/{stats.totalSets} serie
+                          {stats.totalVolumeKg > 0 ? ` · ${stats.totalVolumeKg} kg` : ''}
+                          {bodyweightKg !== null
+                            ? ` · Peso ${formatDecimalIt(bodyweightKg)} kg`
+                            : ''}
+                        </p>
+
+                        {day.sessionNote && (
+                          <p
+                            className="text-xs italic pt-0.5"
+                            style={{ color: 'var(--md-on-surface)' }}
+                          >
+                            “{day.sessionNote}”
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Actions Row */}
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <button
+                          id={`btn-cal-open-${isArchived ? `${cycleId}-` : ''}w${weekNumber}-d${day.dayNumber}`}
+                          type="button"
+                          onClick={() => {
+                            if (isArchived) {
+                              setArchivedPreview({
+                                cycleTitle,
+                                weekNumber,
+                                bodyweightKg,
+                                day,
+                              });
+                            } else {
+                              onOpenSession({ weekNumber, dayNumber: day.dayNumber });
+                            }
+                          }}
+                          className="md-pill-btn flex-1 min-h-[38px] px-3.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--md-primary)',
+                            color: 'var(--md-on-primary)',
+                          }}
+                        >
+                          <span>{isArchived ? 'Vedi dettaglio' : 'Apri seduta'}</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+
+                        {gcalUrl && (
+                          <a
+                            href={gcalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Apri questa seduta su Google Calendar"
+                            className="md-pill-btn min-h-[38px] px-3 text-xs font-semibold border inline-flex items-center justify-center gap-1.5"
+                            style={{
+                              backgroundColor: 'var(--md-surface)',
+                              color: 'var(--md-on-surface)',
+                              borderColor: 'var(--md-outline-variant)',
+                            }}
+                          >
+                            <CalendarPlus
+                              className="w-3.5 h-3.5"
+                              style={{ color: 'var(--md-primary)' }}
+                            />
+                            <span>Aggiungi</span>
+                            <ExternalLink className="w-3 h-3 opacity-60" />
+                          </a>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleExportSingleIcs(entry)}
+                          title="Scarica file .ics di questa seduta"
+                          aria-label="Scarica file .ics di questa seduta"
+                          className="md-pill-btn min-h-[38px] px-2.5 text-xs font-semibold border inline-flex items-center justify-center cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--md-surface)',
+                            color: 'var(--md-on-surface-variant)',
+                            borderColor: 'var(--md-outline-variant)',
+                          }}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div
+                className="rounded-2xl p-4 text-center space-y-2"
+                style={{
+                  backgroundColor: 'var(--md-surface-low)',
+                  color: 'var(--md-on-surface-variant)',
+                }}
+              >
+                <p className="text-xs">Nessuna seduta registrata in questa data.</p>
+                {latestDatedEntry?.day.date && (
+                  <button
+                    id="btn-jump-latest-session"
+                    type="button"
+                    onClick={() => handleJumpToIso(latestDatedEntry.day.date!)}
+                    className="md-pill-btn px-3 py-1.5 text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--md-surface)',
+                      color: 'var(--md-primary)',
+                      borderColor: 'var(--md-outline-variant)',
+                    }}
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>
+                      Vai all&apos;ultima seduta ({formatDisplayDateIt(latestDatedEntry.day.date)})
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Trend 1RM Stimato */}
+        <section
+          className="md-card p-4 space-y-3 lg:col-span-6 lg:order-1"
+          aria-label="Trend 1RM stimato per esercizio"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
+              <h2 className="text-sm font-bold">
+                {selectedExercise?.isBodyweight
+                  ? 'Trend Volume Ripetizioni'
+                  : 'Trend 1RM Stimato (kg)'}
+              </h2>
+            </div>
+            <span
+              className="text-xs font-semibold tabular-nums"
+              style={{ color: 'var(--md-on-surface-variant)' }}
+            >
+              {completedCount} {completedCount === 1 ? 'seduta chiusa' : 'sedute chiuse'}
+            </span>
+          </div>
+
+          {/* Exercise Selector Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {exerciseOptions.map((ex) => {
+              const active = ex.id === selectedExercise?.id;
+              return (
+                <button
+                  key={ex.id}
+                  id={`btn-history-ex-${ex.id}`}
+                  type="button"
+                  onClick={() => setSelectedExId(ex.id)}
+                  className="md-pill-btn shrink-0 px-3 py-1.5 text-xs font-semibold border cursor-pointer"
+                  style={{
+                    backgroundColor: active
+                      ? 'var(--md-primary-container)'
+                      : 'var(--md-surface-low)',
+                    color: active
+                      ? 'var(--md-on-primary-container)'
+                      : 'var(--md-on-surface-variant)',
+                    borderColor: active ? 'var(--md-primary)' : 'var(--md-outline-variant)',
+                  }}
+                >
+                  {ex.name}
                 </button>
               );
-            }
+            })}
+          </div>
+
+          {chartGeom && trendPoints.length > 0 ? (
+            <div className="space-y-2.5">
+              <div
+                className="rounded-2xl p-2.5 border"
+                style={{
+                  backgroundColor: 'var(--md-surface-low)',
+                  borderColor: 'var(--md-outline-variant)',
+                }}
+              >
+                <svg
+                  viewBox={`0 0 ${chartGeom.width} ${chartGeom.height}`}
+                  className="w-full h-32 overflow-visible"
+                  role="img"
+                  aria-label={`Grafico andamento ${selectedExercise?.name ?? ''}`}
+                >
+                  {chartGeom.coords.length > 1 && (
+                    <polyline
+                      fill="none"
+                      stroke="var(--md-primary)"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={chartGeom.polyline}
+                    />
+                  )}
+                  {chartGeom.coords.map((pt) => (
+                    <g key={pt.key}>
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r="5"
+                        fill="var(--md-primary)"
+                        stroke="var(--md-surface)"
+                        strokeWidth="2"
+                      />
+                      <text
+                        x={pt.x}
+                        y={pt.y - 10}
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontWeight="700"
+                        fill="var(--md-on-surface)"
+                      >
+                        {formatDecimalIt(pt.value)}
+                        {selectedExercise?.isBodyweight ? 'r' : ' kg'}
+                      </text>
+                      <text
+                        x={pt.x}
+                        y={chartGeom.height - 2}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fill="var(--md-on-surface-variant)"
+                      >
+                        {pt.label}
+                      </text>
+                    </g>
+                  ))}
+                </svg>
+              </div>
+
+              <div className="space-y-1.5">
+                {trendPoints.map((pt) => (
+                  <div
+                    key={pt.key}
+                    className="rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                    style={{ backgroundColor: 'var(--md-surface-low)' }}
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold">{pt.label}</span>
+                      <span className="mx-1.5 opacity-50">·</span>
+                      <span style={{ color: 'var(--md-on-surface-variant)' }}>{pt.dateLabel}</span>
+                      <p
+                        className="text-[11px] truncate"
+                        style={{ color: 'var(--md-on-surface-variant)' }}
+                      >
+                        {pt.detail}
+                      </p>
+                    </div>
+                    <span
+                      className="font-bold tabular-nums px-2.5 py-1 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: 'var(--md-primary-container)',
+                        color: 'var(--md-on-primary-container)',
+                      }}
+                    >
+                      {formatDecimalIt(pt.value)}
+                      {selectedExercise?.isBodyweight ? ' reps' : ' kg'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div
+              className="rounded-2xl p-4 text-center text-xs"
+              style={{
+                backgroundColor: 'var(--md-surface-low)',
+                color: 'var(--md-on-surface-variant)',
+              }}
+            >
+              Completa almeno una serie di <strong>{selectedExercise?.name}</strong> per visualizzare
+              il trend {selectedExercise?.isBodyweight ? 'ripetizioni' : '1RM stimato'}.
+            </div>
           )}
-        </div>
-      </section>
+        </section>
       </div>
 
       {/* Foglio di sola lettura per sedute di mesocicli archiviati */}

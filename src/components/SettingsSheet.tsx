@@ -1,4 +1,5 @@
 import {
+  Calendar,
   Check,
   ChevronDown,
   ChevronUp,
@@ -9,6 +10,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   Monitor,
   Moon,
@@ -38,11 +40,13 @@ interface SettingsSheetProps {
   prefs: UiPrefs;
   syncConfig: SyncConfig;
   isSyncing: boolean;
+  isCalendarSyncing: boolean;
   onClose: () => void;
   onUpdatePrefs: (patch: Partial<UiPrefs>) => void;
   onSaveSyncConfig: (url: string, token: string, testAfterSave: boolean) => void;
   onManualPull: () => void;
   onManualPush: () => void;
+  onSyncGoogleCalendar: () => void;
   onExportJson: () => void;
   onShareJson: () => void;
   onImportJson: (file: File) => void;
@@ -55,11 +59,13 @@ export function SettingsSheet({
   prefs,
   syncConfig,
   isSyncing,
+  isCalendarSyncing,
   onClose,
   onUpdatePrefs,
   onSaveSyncConfig,
   onManualPull,
   onManualPush,
+  onSyncGoogleCalendar,
   onExportJson,
   onShareJson,
   onImportJson,
@@ -271,7 +277,7 @@ export function SettingsSheet({
           </p>
         </section>
 
-        {/* 4. Stato Google Drive (pulito) */}
+        {/* 4. Stato Google Drive & Calendar */}
         <section
           className="rounded-2xl p-4 border space-y-3"
           style={{
@@ -282,7 +288,7 @@ export function SettingsSheet({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Cloud className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
-              <h3 className="text-sm font-bold">Google Drive</h3>
+              <h3 className="text-sm font-bold">Google Drive & Calendar</h3>
               <span
                 className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
                 style={{
@@ -309,42 +315,92 @@ export function SettingsSheet({
           )}
 
           {isSavedConfigured ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                id="btn-pull-now"
-                type="button"
-                disabled={isSyncing}
-                onClick={onManualPull}
-                className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
-                style={{
-                  backgroundColor: 'var(--md-surface)',
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-              >
-                <CloudDownload className="w-4 h-4" />
-                <span>Scarica da Drive</span>
-              </button>
-              <button
-                id="btn-push-now"
-                type="button"
-                disabled={isSyncing}
-                onClick={onManualPush}
-                className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
-                style={{
-                  backgroundColor: 'var(--md-surface)',
-                  borderColor: 'var(--md-outline-variant)',
-                  color: 'var(--md-on-surface)',
-                }}
-              >
-                <CloudUpload className="w-4 h-4" />
-                <span>Invia a Drive</span>
-              </button>
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  id="btn-pull-now"
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={onManualPull}
+                  className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+                  style={{
+                    backgroundColor: 'var(--md-surface)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                >
+                  <CloudDownload className="w-4 h-4" />
+                  <span>Scarica da Drive</span>
+                </button>
+                <button
+                  id="btn-push-now"
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={onManualPush}
+                  className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+                  style={{
+                    backgroundColor: 'var(--md-surface)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                >
+                  <CloudUpload className="w-4 h-4" />
+                  <span>Invia a Drive</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  id="btn-sync-calendar-settings"
+                  type="button"
+                  disabled={isCalendarSyncing}
+                  onClick={onSyncGoogleCalendar}
+                  className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+                  style={{
+                    backgroundColor: 'var(--md-surface)',
+                    borderColor: 'var(--md-outline-variant)',
+                    color: 'var(--md-on-surface)',
+                  }}
+                >
+                  {isCalendarSyncing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Calendar className="w-4 h-4" style={{ color: 'var(--md-primary)' }} />
+                  )}
+                  <span>Sync Calendar</span>
+                </button>
+
+                <button
+                  id="btn-toggle-auto-calendar"
+                  type="button"
+                  onClick={() =>
+                    onUpdatePrefs({ autoSyncCalendar: !prefs.autoSyncCalendar })
+                  }
+                  className="md-pill-btn min-h-[42px] px-3 text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer"
+                  style={{
+                    backgroundColor: prefs.autoSyncCalendar
+                      ? 'var(--md-secondary-container)'
+                      : 'var(--md-surface)',
+                    color: prefs.autoSyncCalendar
+                      ? 'var(--md-on-secondary-container)'
+                      : 'var(--md-on-surface-variant)',
+                    borderColor: prefs.autoSyncCalendar
+                      ? 'var(--md-primary)'
+                      : 'var(--md-outline-variant)',
+                  }}
+                >
+                  <span>Auto Calendar: {prefs.autoSyncCalendar ? 'ON' : 'OFF'}</span>
+                </button>
+              </div>
+              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
+                Con Auto Calendar attivo, ogni seduta chiusa viene aggiunta o aggiornata sul calendario
+                Google &ldquo;Workout&rdquo; (richiede Apps Script aggiornato).
+              </p>
             </div>
           ) : (
             <p className="text-xs leading-relaxed" style={{ color: 'var(--md-on-surface-variant)' }}>
               Inserisci URL Apps Script e PIN nella sezione qui sotto per sincronizzare in
-              automatico con il tuo Google Drive.
+              automatico con Google Drive e Google Calendar.
             </p>
           )}
         </section>

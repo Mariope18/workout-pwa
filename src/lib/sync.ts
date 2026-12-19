@@ -9,10 +9,21 @@ export interface PullResult {
   error?: string;
 }
 
+export interface CalendarSyncResult {
+  ok: boolean;
+  synced?: number;
+  created?: number;
+  updated?: number;
+  calendarName?: string;
+  error?: string;
+  message?: string;
+}
+
 export interface PushResult {
   ok: boolean;
   updatedAt?: string;
   db?: WorkoutDatabase;
+  calendarSync?: CalendarSyncResult | null;
   error?: 'CONFLICT' | 'AUTH' | 'INVALID' | 'NETWORK' | string;
   remoteUpdatedAt?: string;
   remoteDb?: WorkoutDatabase;
@@ -86,7 +97,8 @@ export async function pullFromDrive(config: SyncConfig): Promise<PullResult> {
 export async function pushToDrive(
   config: SyncConfig,
   db: WorkoutDatabase,
-  force = false
+  force = false,
+  syncCalendar = false
 ): Promise<PushResult> {
   if (!isSyncConfigured(config)) {
     return { ok: false, error: 'NOT_CONFIGURED', message: 'Sync Drive non configurato.' };
@@ -100,12 +112,14 @@ export async function pushToDrive(
       remoteUpdatedAt?: string;
       remoteDb?: unknown;
       db?: unknown;
+      calendarSync?: CalendarSyncResult | null;
       message?: string;
     }>(config.scriptUrl, {
       action: 'save',
       token: config.secretToken.trim(),
       baseUpdatedAt: config.lastRemoteUpdatedAt,
       force,
+      syncCalendar,
       db,
     });
 
@@ -131,6 +145,58 @@ export async function pushToDrive(
       ok: true,
       updatedAt: res.updatedAt ?? updatedDb.updatedAt,
       db: updatedDb,
+      calendarSync: res.calendarSync ?? null,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: 'NETWORK',
+      message: err instanceof Error ? err.message : 'Connessione assente o errore Apps Script',
+    };
+  }
+}
+
+export async function syncCalendarViaAppsScript(
+  config: SyncConfig,
+  db: WorkoutDatabase
+): Promise<CalendarSyncResult> {
+  if (!isSyncConfigured(config)) {
+    return {
+      ok: false,
+      error: 'NOT_CONFIGURED',
+      message: 'Configura prima Apps Script nelle Impostazioni per sincronizzare Google Calendar.',
+    };
+  }
+
+  try {
+    const res = await postAppsScript<CalendarSyncResult>(config.scriptUrl, {
+      action: 'sync_calendar',
+      token: config.secretToken.trim(),
+      db,
+    });
+
+    if (!res.ok) {
+      if (res.error === 'UNKNOWN_ACTION') {
+        return {
+          ok: false,
+          error: 'OUTDATED_SCRIPT',
+          message:
+            'Aggiorna il codice Apps Script dalle Impostazioni e crea una nuova versione del deployment per abilitare Google Calendar.',
+        };
+      }
+      return {
+        ok: false,
+        error: res.error || 'CALENDAR_ERROR',
+        message: res.message || res.error || 'Errore sincronizzazione Google Calendar',
+      };
+    }
+
+    return {
+      ok: true,
+      synced: res.synced ?? 0,
+      created: res.created ?? 0,
+      updated: res.updated ?? 0,
+      calendarName: res.calendarName ?? 'Workout',
     };
   } catch (err) {
     return {

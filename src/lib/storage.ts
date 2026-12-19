@@ -21,6 +21,7 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   soundEnabled: true,
   vibrationEnabled: true,
   sequentialLock: true,
+  autoSyncCalendar: true,
 };
 
 export const DEFAULT_SYNC_CONFIG: SyncConfig = {
@@ -29,6 +30,7 @@ export const DEFAULT_SYNC_CONFIG: SyncConfig = {
   lastSyncedAt: null,
   lastRemoteUpdatedAt: null,
   lastSyncedFingerprint: null,
+  lastCalendarSyncedAt: null,
   dirty: false,
   dirtyDayKeys: [],
   lastSyncError: null,
@@ -171,6 +173,7 @@ export function loadUiPrefs(): UiPrefs {
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
       vibrationEnabled: typeof parsed.vibrationEnabled === 'boolean' ? parsed.vibrationEnabled : true,
       sequentialLock: typeof parsed.sequentialLock === 'boolean' ? parsed.sequentialLock : true,
+      autoSyncCalendar: typeof parsed.autoSyncCalendar === 'boolean' ? parsed.autoSyncCalendar : true,
     };
   } catch {
     return DEFAULT_UI_PREFS;
@@ -216,6 +219,8 @@ export function loadSyncConfig(): SyncConfig {
       lastRemoteUpdatedAt: typeof parsed.lastRemoteUpdatedAt === 'string' ? parsed.lastRemoteUpdatedAt : null,
       lastSyncedFingerprint:
         typeof parsed.lastSyncedFingerprint === 'string' ? parsed.lastSyncedFingerprint : null,
+      lastCalendarSyncedAt:
+        typeof parsed.lastCalendarSyncedAt === 'string' ? parsed.lastCalendarSyncedAt : null,
       dirty: Boolean(parsed.dirty),
       dirtyDayKeys: Array.isArray(parsed.dirtyDayKeys) ? parsed.dirtyDayKeys : [],
       lastSyncError: typeof parsed.lastSyncError === 'string' ? parsed.lastSyncError : null,

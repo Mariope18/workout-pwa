@@ -1,18 +1,21 @@
 /**
  * Google Apps Script standalone · Bridge HTTPS per workout_db.json su Google Drive
+ * + Sincronizzazione automatica sedute su Google Calendar ("Workout")
  * File ID: 1wKCcPrqqBTYfNijU4hPenFRgbs23YorB
  *
  * Istruzioni rapide su https://script.google.com:
- * 1. Crea un nuovo progetto e incolla questo codice sostituendo il contenuto di Code.gs.
+ * 1. Crea o aggiorna il progetto e incolla questo codice sostituendo il contenuto di Code.gs.
  * 2. Modifica SECRET_TOKEN con un tuo PIN/token segreto personale.
- * 3. Esegui Deployment -> Nuovo deployment -> Tipo: "App web":
+ * 3. Esegui Deployment -> Nuovo deployment (o Gestisci deployment -> Nuova versione) -> Tipo: "App web":
  *    - Esegui come: "Me (il tuo account Google)"
  *    - Chi ha accesso: "Chiunque"
- * 4. Autorizza l'accesso a Google Drive, copia l'URL /exec e inseriscilo nelle Impostazioni della PWA.
+ * 4. Autorizza l'accesso a Google Drive e Google Calendar, copia l'URL /exec e inseriscilo nelle Impostazioni della PWA.
  */
 
 const FILE_ID = '1wKCcPrqqBTYfNijU4hPenFRgbs23YorB';
 const SECRET_TOKEN = 'CAMBIA_CON_IL_TUO_PIN_SEGRETO';
+const CALENDAR_NAME = 'Workout';
+const CALENDAR_COLOR = '#0B57D0';
 
 function jsonResponse(payload) {
   return ContentService
@@ -34,13 +37,204 @@ function readDbFromDrive() {
   return { file: file, db: JSON.parse(content) };
 }
 
+function getOrCreateWorkoutCalendar() {
+  const existing = CalendarApp.getCalendarsByName(CALENDAR_NAME);
+  if (existing && existing.length > 0) {
+    return existing[0];
+  }
+  return CalendarApp.createCalendar(CALENDAR_NAME, {
+    summary: 'Allenamenti sincronizzati da Workout PWA',
+    color: CALENDAR_COLOR,
+  });
+}
+
+function parseIsoDateLocal(isoDate) {
+  if (typeof isoDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return null;
+  }
+  const parts = isoDate.split('-');
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+
+function toIsoDateLocal(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+function collectDatedSessions(db) {
+  const cycles = [];
+  if (Array.isArray(db.archivedCycles)) {
+    for (let i = 0; i < db.archivedCycles.length; i++) {
+      if (db.archivedCycles[i] && Array.isArray(db.archivedCycles[i].weeks)) {
+        cycles.push(db.archivedCycles[i]);
+      }
+    }
+  }
+  if (db.activeCycle && Array.isArray(db.activeCycle.weeks)) {
+    cycles.push(db.activeCycle);
+  }
+
+  const sessions = [];
+  for (let c = 0; c < cycles.length; c++) {
+    const cycle = cycles[c];
+    for (let w = 0; w < cycle.weeks.length; w++) {
+      const week = cycle.weeks[w];
+      const days = Array.isArray(week.days) ? week.days : [];
+      for (let d = 0; d < days.length; d++) {
+        const day = days[d];
+        const dateObj = parseIsoDateLocal(day.date);
+        if (!dateObj) continue;
+
+        const exercises = Array.isArray(day.exercises) ? day.exercises : [];
+        let completedSets = 0;
+        let totalSets = 0;
+        let totalVolumeKg = 0;
+        const exLines = [];
+
+        for (let e = 0; e < exercises.length; e++) {
+          const ex = exercises[e];
+          const sets = Array.isArray(ex.sets) ? ex.sets : [];
+          totalSets += sets.length;
+          const setParts = [];
+          for (let s = 0; s < sets.length; s++) {
+            const setItem = sets[s];
+            if (setItem.completed) {
+              completedSets += 1;
+              if (ex.loadType === 'bodyweight') {
+                setParts.push((setItem.reps != null ? setItem.reps : '-') + 'r');
+              } else {
+                const kgStr = setItem.kg != null ? String(setItem.kg).replace('.', ',') : '-';
+                setParts.push(kgStr + 'kg×' + (setItem.reps != null ? setItem.reps : '-'));
+                if (setItem.kg && setItem.reps) {
+                  const handFactor = ex.loadType === 'dumbbell_pair' ? 2 : 1;
+                  const sideFactor = ex.target && ex.target.perSide ? 2 : 1;
+                  totalVolumeKg += setItem.kg * setItem.reps * handFactor * sideFactor;
+                }
+              }
+            }
+          }
+          if (setParts.length > 0) {
+            exLines.push('• ' + ex.name + ': ' + setParts.join(', '));
+          }
+        }
+
+        if (day.status !== 'completed' && day.status !== 'in_progress' && completedSets === 0) {
+          continue;
+        }
+
+        const tag = '[workout-pwa:' + cycle.id + ':w' + week.weekNumber + ':d' + day.dayNumber + ']';
+        const statusLabel = day.status === 'completed' ? 'Completata' : 'In corso';
+        const title = 'Workout · Seduta ' + day.sessionCode + ' (S' + week.weekNumber + '·G' + day.dayNumber + ')';
+        const descLines = [
+          cycle.title + ' · Sett. ' + week.weekNumber + ' G' + day.dayNumber + ' (' + day.sessionCode + ')',
+          day.title || '',
+          'Stato: ' + statusLabel + ' · Semaforo LCA: ' + (day.lcaStatus || 'Verde'),
+          'Serie completate: ' + completedSets + '/' + totalSets +
+            (totalVolumeKg > 0 ? ' · Volume: ' + Math.round(totalVolumeKg) + ' kg' : '') +
+            (week.bodyweightKg != null ? ' · Peso: ' + String(week.bodyweightKg).replace('.', ',') + ' kg' : ''),
+        ];
+        if (day.sessionNote && String(day.sessionNote).trim()) {
+          descLines.push('Nota seduta: ' + String(day.sessionNote).trim());
+        }
+        if (exLines.length > 0) {
+          descLines.push('', 'Esercizi:');
+          for (let k = 0; k < exLines.length; k++) {
+            descLines.push(exLines[k]);
+          }
+        }
+        descLines.push('', tag);
+
+        sessions.push({
+          tag: tag,
+          isoDate: day.date,
+          dateObj: dateObj,
+          title: title,
+          description: descLines.join('\n'),
+        });
+      }
+    }
+  }
+  return sessions;
+}
+
+function syncWorkoutsToCalendar(db) {
+  const sessions = collectDatedSessions(db);
+  const calendar = getOrCreateWorkoutCalendar();
+
+  if (sessions.length === 0) {
+    return {
+      ok: true,
+      synced: 0,
+      created: 0,
+      updated: 0,
+      calendarName: CALENDAR_NAME,
+    };
+  }
+
+  let minTime = sessions[0].dateObj.getTime();
+  let maxTime = sessions[0].dateObj.getTime();
+  for (let i = 1; i < sessions.length; i++) {
+    const t = sessions[i].dateObj.getTime();
+    if (t < minTime) minTime = t;
+    if (t > maxTime) maxTime = t;
+  }
+
+  const padMs = 14 * 24 * 60 * 60 * 1000;
+  const existingEvents = calendar.getEvents(new Date(minTime - padMs), new Date(maxTime + padMs));
+  const eventByTag = {};
+  for (let i = 0; i < existingEvents.length; i++) {
+    const desc = existingEvents[i].getDescription() || '';
+    const match = desc.match(/\[workout-pwa:[^\]]+\]/);
+    if (match) {
+      eventByTag[match[0]] = existingEvents[i];
+    }
+  }
+
+  let created = 0;
+  let updated = 0;
+
+  for (let i = 0; i < sessions.length; i++) {
+    const s = sessions[i];
+    const existing = eventByTag[s.tag];
+    if (existing) {
+      let changed = false;
+      if (existing.getTitle() !== s.title) {
+        existing.setTitle(s.title);
+        changed = true;
+      }
+      if (existing.getDescription() !== s.description) {
+        existing.setDescription(s.description);
+        changed = true;
+      }
+      if (!existing.isAllDayEvent() || toIsoDateLocal(existing.getAllDayStartDate()) !== s.isoDate) {
+        existing.setAllDayDate(s.dateObj);
+        changed = true;
+      }
+      if (changed) updated += 1;
+    } else {
+      calendar.createAllDayEvent(s.title, s.dateObj, { description: s.description });
+      created += 1;
+    }
+  }
+
+  return {
+    ok: true,
+    synced: sessions.length,
+    created: created,
+    updated: updated,
+    calendarName: CALENDAR_NAME,
+  };
+}
+
 function doGet(e) {
   const params = (e && e.parameter) || {};
   if (params.action === 'get' && isAuthorized(params.token)) {
     const data = readDbFromDrive();
     return jsonResponse({ ok: true, updatedAt: data.db.updatedAt || null, db: data.db });
   }
-  return jsonResponse({ ok: true, service: 'workout-pwa-drive-bridge' });
+  return jsonResponse({ ok: true, service: 'workout-pwa-drive-bridge', calendarSupport: true });
 }
 
 function doPost(e) {
@@ -60,6 +254,12 @@ function doPost(e) {
         updatedAt: current.db.updatedAt || null,
         db: current.db,
       });
+    }
+
+    if (body.action === 'sync_calendar') {
+      const targetDb = body.db && body.db.schemaVersion === 1 && body.db.activeCycle ? body.db : current.db;
+      const calRes = syncWorkoutsToCalendar(targetDb);
+      return jsonResponse(calRes);
     }
 
     if (body.action === 'save') {
@@ -82,10 +282,20 @@ function doPost(e) {
       incoming.updatedBy = 'athlete';
       current.file.setContent(JSON.stringify(incoming, null, 2));
 
+      let calendarSync = null;
+      if (body.syncCalendar === true) {
+        try {
+          calendarSync = syncWorkoutsToCalendar(incoming);
+        } catch (calErr) {
+          calendarSync = { ok: false, error: String(calErr) };
+        }
+      }
+
       return jsonResponse({
         ok: true,
         updatedAt: incoming.updatedAt,
         db: incoming,
+        calendarSync: calendarSync,
       });
     }
 
