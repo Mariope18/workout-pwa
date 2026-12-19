@@ -84,6 +84,7 @@ export function App() {
   const [bodyMetricsOpen, setBodyMetricsOpen] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isCalendarSyncing, setIsCalendarSyncing] = useState<boolean>(false);
+  const [calendarSyncError, setCalendarSyncError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; tone: 'info' | 'ok' | 'warn' | 'err' } | null>(null);
   const [conflictState, setConflictState] = useState<{
     remoteUpdatedAt: string | null;
@@ -522,6 +523,7 @@ export function App() {
       return;
     }
 
+    setCalendarSyncError(null);
     setIsCalendarSyncing(true);
     const res = await syncCalendarViaAppsScript(cfg, dbRef.current);
     setIsCalendarSyncing(false);
@@ -553,7 +555,9 @@ export function App() {
         );
       }
     } else {
-      showToast(res.message || 'Errore sincronizzazione Google Calendar.', 'warn');
+      const msg = res.message || 'Errore sincronizzazione Google Calendar.';
+      setCalendarSyncError(msg);
+      showToast(msg, 'warn');
     }
   }, [showToast]);
 
@@ -1245,12 +1249,14 @@ export function App() {
             isDriveConfigured={configured}
             isCalendarSyncing={isCalendarSyncing}
             lastCalendarSyncedAt={syncConfig.lastCalendarSyncedAt}
+            calendarSyncError={calendarSyncError}
             onOpenSession={(ptr) => {
               setActiveWorkoutSession(ptr);
               setHomePreviewSession(ptr);
               setActiveTab('session');
             }}
             onSyncGoogleCalendar={() => void handleSyncGoogleCalendar()}
+            onDismissCalendarError={() => setCalendarSyncError(null)}
             onOpenSettings={() => setSettingsOpen(true)}
             onShowToast={showToast}
           />

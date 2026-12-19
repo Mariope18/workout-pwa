@@ -12,7 +12,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildGoogleCalendarUrl,
   buildMonthGrid,
@@ -49,8 +49,10 @@ interface HistoryViewProps {
   isDriveConfigured: boolean;
   isCalendarSyncing: boolean;
   lastCalendarSyncedAt: string | null;
+  calendarSyncError: string | null;
   onOpenSession: (ptr: SessionPointer) => void;
   onSyncGoogleCalendar: () => void;
+  onDismissCalendarError: () => void;
   onOpenSettings: () => void;
   onShowToast: (text: string, tone?: 'info' | 'ok' | 'warn' | 'err') => void;
 }
@@ -128,8 +130,10 @@ export function HistoryView({
   isDriveConfigured,
   isCalendarSyncing,
   lastCalendarSyncedAt,
+  calendarSyncError,
   onOpenSession,
   onSyncGoogleCalendar,
+  onDismissCalendarError,
   onOpenSettings,
   onShowToast,
 }: HistoryViewProps) {
@@ -293,10 +297,13 @@ export function HistoryView({
   const [viewYear, setViewYear] = useState<number>(initialParts.year);
   const [viewMonth, setViewMonth] = useState<number>(initialParts.month);
   const [selectedIsoDate, setSelectedIsoDate] = useState<string>(initialIsoDate);
+  const prevCycleFilterRef = useRef<string>(cycleFilter);
 
-  // When changing mesocycle filter, jump to that cycle's latest session if current selection has none
+  // Only jump to a cycle's latest session when the user switches the mesocycle filter
   useEffect(() => {
-    if (!entriesByDate.has(selectedIsoDate) && latestDatedEntry?.day.date) {
+    if (prevCycleFilterRef.current === cycleFilter) return;
+    prevCycleFilterRef.current = cycleFilter;
+    if (latestDatedEntry?.day.date) {
       const parts = parseIsoDateParts(latestDatedEntry.day.date);
       if (parts) {
         setViewYear(parts.year);
@@ -304,7 +311,7 @@ export function HistoryView({
         setSelectedIsoDate(latestDatedEntry.day.date);
       }
     }
-  }, [cycleFilter, entriesByDate, latestDatedEntry, selectedIsoDate]);
+  }, [cycleFilter, latestDatedEntry]);
 
   const monthGrid = useMemo(
     () => buildMonthGrid(viewYear, viewMonth, todayIso),
@@ -536,6 +543,29 @@ export function HistoryView({
               </button>
             </div>
           </div>
+
+          {calendarSyncError && (
+            <div
+              role="alert"
+              className="rounded-2xl p-3 border text-xs flex items-start justify-between gap-2.5"
+              style={{
+                backgroundColor: 'var(--lca-giallo-bg)',
+                color: 'var(--lca-giallo-text)',
+                borderColor: 'var(--lca-giallo-border)',
+              }}
+            >
+              <p className="leading-relaxed">{calendarSyncError}</p>
+              <button
+                type="button"
+                onClick={onDismissCalendarError}
+                aria-label="Chiudi avviso Google Calendar"
+                className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                style={{ color: 'var(--lca-giallo-text)' }}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           {/* Month Navigation */}
           <div

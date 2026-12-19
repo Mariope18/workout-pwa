@@ -181,13 +181,22 @@ export async function syncCalendarViaAppsScript(
           ok: false,
           error: 'OUTDATED_SCRIPT',
           message:
-            'Aggiorna il codice Apps Script dalle Impostazioni e crea una nuova versione del deployment per abilitare Google Calendar.',
+            'Lo script su Google non è ancora aggiornato: copia il codice dalle Impostazioni, incollalo su script.google.com, salva (Ctrl+S) e pubblica una Nuova versione.',
+        };
+      }
+      const rawMsg = String(res.message || res.error || '');
+      if (/CalendarApp|permission|autorizz/i.test(rawMsg)) {
+        return {
+          ok: false,
+          error: 'CALENDAR_PERMISSION',
+          message:
+            'Permesso Google Calendar non ancora autorizzato su Apps Script: apri script.google.com, scegli la funzione "getOrCreateWorkoutCalendar" in alto e premi "Esegui" una volta per accettare i permessi.',
         };
       }
       return {
         ok: false,
         error: res.error || 'CALENDAR_ERROR',
-        message: res.message || res.error || 'Errore sincronizzazione Google Calendar',
+        message: rawMsg || 'Errore sincronizzazione Google Calendar',
       };
     }
 
