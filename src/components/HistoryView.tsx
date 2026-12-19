@@ -9,6 +9,7 @@ import {
   Layers,
   Loader2,
   RefreshCw,
+  Trash2,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ interface HistoryViewProps {
   lastCalendarSyncedAt: string | null;
   calendarSyncError: string | null;
   onOpenSession: (ptr: SessionPointer) => void;
+  onDeleteSession: (weekNumber: number, dayNumber: number) => void;
   onSyncGoogleCalendar: () => void;
   onDismissCalendarError: () => void;
   onOpenSettings: () => void;
@@ -132,6 +134,7 @@ export function HistoryView({
   lastCalendarSyncedAt,
   calendarSyncError,
   onOpenSession,
+  onDeleteSession,
   onSyncGoogleCalendar,
   onDismissCalendarError,
   onOpenSettings,
@@ -160,6 +163,7 @@ export function HistoryView({
   const hasArchived = allCycles.length > 1;
   const [cycleFilter, setCycleFilter] = useState<string>('all');
   const [archivedPreview, setArchivedPreview] = useState<ArchivedDayPreview | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
 
   const visibleCycles = useMemo(() => {
     if (cycleFilter === 'all') return allCycles;
@@ -935,7 +939,77 @@ export function HistoryView({
                         >
                           <Download className="w-3.5 h-3.5" />
                         </button>
+
+                        {!isArchived && (
+                          <button
+                            id={`btn-cal-delete-w${weekNumber}-d${day.dayNumber}`}
+                            type="button"
+                            onClick={() =>
+                              setConfirmDeleteKey(
+                                confirmDeleteKey === `${cycleId}-${weekNumber}-${day.dayNumber}`
+                                  ? null
+                                  : `${cycleId}-${weekNumber}-${day.dayNumber}`
+                              )
+                            }
+                            title="Elimina / Azzera questa seduta"
+                            aria-label="Elimina o azzera questa seduta"
+                            className="md-pill-btn min-h-[38px] px-2.5 text-xs font-semibold border inline-flex items-center justify-center cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--md-surface)',
+                              color: 'var(--lca-rosso-text)',
+                              borderColor: 'var(--lca-rosso-border)',
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
+
+                      {!isArchived &&
+                        confirmDeleteKey === `${cycleId}-${weekNumber}-${day.dayNumber}` && (
+                          <div
+                            className="rounded-xl p-3 border space-y-2"
+                            style={{
+                              backgroundColor: 'var(--lca-rosso-bg)',
+                              borderColor: 'var(--lca-rosso-border)',
+                              color: 'var(--lca-rosso-text)',
+                            }}
+                          >
+                            <p className="text-xs font-semibold leading-relaxed">
+                              Eliminare questa seduta e riportarla a «In programma»? Serie, data e
+                              note verranno svuotate.
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteKey(null)}
+                                className="md-pill-btn h-9 px-3 text-xs font-semibold border cursor-pointer"
+                                style={{
+                                  backgroundColor: 'var(--md-surface)',
+                                  borderColor: 'var(--md-outline-variant)',
+                                  color: 'var(--md-on-surface)',
+                                }}
+                              >
+                                Annulla
+                              </button>
+                              <button
+                                id={`btn-cal-delete-confirm-w${weekNumber}-d${day.dayNumber}`}
+                                type="button"
+                                onClick={() => {
+                                  setConfirmDeleteKey(null);
+                                  onDeleteSession(weekNumber, day.dayNumber);
+                                }}
+                                className="md-pill-btn h-9 px-3 text-xs font-semibold cursor-pointer"
+                                style={{
+                                  backgroundColor: 'var(--lca-rosso-active)',
+                                  color: '#FFFFFF',
+                                }}
+                              >
+                                Conferma elimina
+                              </button>
+                            </div>
+                          </div>
+                        )}
                     </div>
                   );
                 })}

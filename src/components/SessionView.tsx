@@ -539,7 +539,7 @@ export function SessionView({
             </button>
           )}
 
-          {activeDay.status === 'in_progress' &&
+          {(activeDay.status === 'in_progress' || activeDay.status === 'completed') &&
             (!confirmCancelArmed ? (
               <button
                 id="btn-cancel-session-arm"
@@ -553,7 +553,11 @@ export function SessionView({
                 }}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Annulla seduta in corso</span>
+                <span>
+                  {activeDay.status === 'completed'
+                    ? 'Elimina / Azzera seduta'
+                    : 'Annulla seduta in corso'}
+                </span>
               </button>
             ) : (
               <div
@@ -565,8 +569,9 @@ export function SessionView({
                 }}
               >
                 <p className="text-xs font-semibold leading-relaxed">
-                  Vuoi annullare questa seduta e riportarla a «In programma»? Tutte le serie e le
-                  note inserite in questa giornata verranno svuotate.
+                  {activeDay.status === 'completed'
+                    ? 'Vuoi eliminare questa seduta completata e riportarla a «In programma»? Tutte le serie, la data e le note verranno svuotate.'
+                    : 'Vuoi annullare questa seduta e riportarla a «In programma»? Tutte le serie e le note inserite in questa giornata verranno svuotate.'}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -580,7 +585,7 @@ export function SessionView({
                       color: 'var(--md-on-surface)',
                     }}
                   >
-                    Continua seduta
+                    Annulla
                   </button>
                   <button
                     id="btn-cancel-session-confirm"
@@ -595,7 +600,7 @@ export function SessionView({
                       color: '#FFFFFF',
                     }}
                   >
-                    Conferma annulla
+                    {activeDay.status === 'completed' ? 'Conferma elimina' : 'Conferma annulla'}
                   </button>
                 </div>
               </div>

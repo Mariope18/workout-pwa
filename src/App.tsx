@@ -651,7 +651,7 @@ export function App() {
   );
 
   const handleCancelSession = useCallback(
-    async (weekNumber: number, dayNumber: number) => {
+    async (weekNumber: number, dayNumber: number, stayOnCurrentTab = false) => {
       const prevDb = dbRef.current;
       const prevCfg = syncConfigRef.current;
       const baselineFingerprint =
@@ -699,7 +699,9 @@ export function App() {
       const nextPtr = findNextSession(next);
       setHomePreviewSession(nextPtr);
       setActiveWorkoutSession(nextPtr);
-      setActiveTab('home');
+      if (!stayOnCurrentTab) {
+        setActiveTab('home');
+      }
 
       const keys = new Set(isDirty ? prevCfg.dirtyDayKeys : []);
       if (isDirty) keys.add(makeDayKey(weekNumber, dayNumber));
@@ -714,12 +716,17 @@ export function App() {
       setSyncConfig(nextCfg);
 
       if (isDirty && isSyncConfigured(nextCfg) && navigator.onLine) {
-        await executePush(next, false, 'Seduta annullata e riportata a In programma.');
+        await executePush(
+          next,
+          false,
+          'Seduta azzerata e riportata a In programma.',
+          prefs.autoSyncCalendar
+        );
       } else {
-        showToast('Seduta annullata e riportata a In programma.', 'info');
+        showToast('Seduta azzerata e riportata a In programma.', 'info');
       }
     },
-    [executePush, handleSkipTimer, showToast]
+    [executePush, handleSkipTimer, prefs.autoSyncCalendar, showToast]
   );
 
   const handleManualPull = useCallback(
@@ -1255,6 +1262,7 @@ export function App() {
               setHomePreviewSession(ptr);
               setActiveTab('session');
             }}
+            onDeleteSession={(w, d) => void handleCancelSession(w, d, true)}
             onSyncGoogleCalendar={() => void handleSyncGoogleCalendar()}
             onDismissCalendarError={() => setCalendarSyncError(null)}
             onOpenSettings={() => setSettingsOpen(true)}

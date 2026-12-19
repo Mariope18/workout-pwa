@@ -163,19 +163,11 @@ function syncWorkoutsToCalendar(db) {
   const sessions = collectDatedSessions(db);
   const calendar = getOrCreateWorkoutCalendar();
 
-  if (sessions.length === 0) {
-    return {
-      ok: true,
-      synced: 0,
-      created: 0,
-      updated: 0,
-      calendarName: CALENDAR_NAME,
-    };
-  }
-
-  let minTime = sessions[0].dateObj.getTime();
-  let maxTime = sessions[0].dateObj.getTime();
-  for (let i = 1; i < sessions.length; i++) {
+  const nowMs = Date.now();
+  const yearMs = 365 * 24 * 60 * 60 * 1000;
+  let minTime = nowMs - yearMs;
+  let maxTime = nowMs + Math.round(yearMs / 2);
+  for (let i = 0; i < sessions.length; i++) {
     const t = sessions[i].dateObj.getTime();
     if (t < minTime) minTime = t;
     if (t > maxTime) maxTime = t;
@@ -192,11 +184,14 @@ function syncWorkoutsToCalendar(db) {
     }
   }
 
+  const activeTags = {};
   let created = 0;
   let updated = 0;
+  let deleted = 0;
 
   for (let i = 0; i < sessions.length; i++) {
     const s = sessions[i];
+    activeTags[s.tag] = true;
     const existing = eventByTag[s.tag];
     if (existing) {
       let changed = false;
@@ -219,11 +214,21 @@ function syncWorkoutsToCalendar(db) {
     }
   }
 
+  const existingTags = Object.keys(eventByTag);
+  for (let i = 0; i < existingTags.length; i++) {
+    const tag = existingTags[i];
+    if (!activeTags[tag]) {
+      eventByTag[tag].deleteEvent();
+      deleted += 1;
+    }
+  }
+
   return {
     ok: true,
     synced: sessions.length,
     created: created,
     updated: updated,
+    deleted: deleted,
     calendarName: CALENDAR_NAME,
   };
 }
